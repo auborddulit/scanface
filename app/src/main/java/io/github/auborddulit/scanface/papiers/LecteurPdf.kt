@@ -8,7 +8,7 @@ import java.io.File
 import java.io.IOException
 
 /** Pourquoi un fichier reçu n'a pas pu devenir un papier. */
-enum class Refus { PAS_UN_PDF, PROTEGE, ABIME, ILLISIBLE, PLUS_DE_PLACE }
+enum class Refus { PAS_UN_PDF, PROTEGE, ABIME, ILLISIBLE, PLUS_DE_PLACE, PHOTO_RATEE }
 
 class FichierRefuse(val refus: Refus) : Exception()
 

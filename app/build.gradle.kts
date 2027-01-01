@@ -20,11 +20,27 @@ android {
         // 36 et non 37 : dès 37, Android bloque les serveurs du réseau local (un Nextcloud à la maison,
         // par exemple) sans une autorisation de plus. Même choix que Magnum P.A.
         targetSdk = 36
+        // Les téléphones d'aujourd'hui seulement : chaque autre sorte de processeur ajouterait une dizaine de Mo à l'APK.
+        ndk { abiFilters += "arm64-v8a" }
         versionName = "0.1" // X.Y décidé ici ; le numéro de fabrication s'ajoute tout seul
     }
+    // Les bibliothèques de traitement d'image sont compressées dans l'APK : il pèse moitié moins lourd à télécharger.
+    packaging.jniLibs.useLegacyPackaging = true
+    // Le modèle se lit directement dans l'APK : compressé, il serait illisible.
+    androidResources.noCompress += "tflite"
 }
 
 dependencies {
+    // Chercher la page, la redresser, en faire un PDF (code de FairScan, GPL-3.0).
+    implementation(project(":page"))
+    implementation("org.opencv:opencv:4.12.0") // Apache 2.0
+    // Fait tourner sur le téléphone le modèle qui trouve la page. Ni réseau, ni service Google (Apache 2.0).
+    implementation("com.google.ai.edge.litert:litert:1.4.1")
+    // L'appareil photo (Apache 2.0).
+    implementation("androidx.camera:camera-camera2:1.6.2")
+    implementation("androidx.camera:camera-lifecycle:1.6.2")
+    implementation("androidx.camera:camera-view:1.6.2")
+
     // La connexion au Nextcloud du kit ; elle apporte ses écrans (kit-compose) et kit-code.
     implementation(project(":kit-nextcloud"))
 

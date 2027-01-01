@@ -35,7 +35,7 @@ import io.github.auborddulit.scanface.nextcloud.Panne
 import io.github.auborddulit.scanface.papiers.Etat
 import io.github.auborddulit.kit.base.R as KitR
 
-/** L'accueil de l'étape 1 : les papiers qui attendent de partir. Les factures et les garanties rangées viendront à l'étape 4. */
+/** L'accueil des premières étapes : les papiers qui attendent de partir. Les factures et les garanties rangées viendront à l'étape 4. */
 @Composable
 fun EcranAccueil(atelier: Atelier, onReglages: () -> Unit, onReconnecter: () -> Unit, onCorriger: (String) -> Unit, onSupprimer: (String) -> Unit) {
     val papiers by atelier.depot.papiers.collectAsState()
@@ -95,7 +95,7 @@ fun EcranAccueil(atelier: Atelier, onReglages: () -> Unit, onReconnecter: () -> 
     }
 }
 
-private fun Panne?.raison() = when (this) {
+fun Panne?.raison() = when (this) {
     null, Panne.SANS_RESEAU -> R.string.raison_reseau
     Panne.SERVEUR_MUET -> R.string.raison_serveur
     Panne.CERTIFICAT_REFUSE -> R.string.raison_certificat

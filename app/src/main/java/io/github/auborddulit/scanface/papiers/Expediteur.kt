@@ -12,6 +12,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -92,6 +94,11 @@ class Expediteur(
     fun connexionRefaite() {
         _refuse.value = false
     }
+
+    /** Attend que le papier [id] soit parti, et rend null ; ou, s'il n'a pas pu partir, pourquoi. */
+    suspend fun raisonDAttente(id: String): Panne? =
+        combine(depot.papiers, _pannes) { papiers, pannes -> papiers.none { it.id == id } to pannes[id] }.first { (parti, panne) -> parti || panne != null }
+            .let { (parti, panne) -> panne.takeUnless { parti } }
 
     suspend fun envoyerTout(): Bilan = tournee.withLock {
         val vus = mutableSetOf<String>()

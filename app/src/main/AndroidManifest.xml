@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- L'appareil photo sert à photographier un papier, sur l'écran de l'app seulement. Sans lui, on peut encore importer un PDF. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
     <!-- INTERNET vient de kit-nextcloud : seulement vers le Nextcloud de l'utilisateur. Les autres (état du réseau,
          redémarrage) viennent de WorkManager, pour envoyer un papier en attente dès que le réseau revient.
          Rien ne part dans les sauvegardes d'Android : ni le compte, ni les papiers. -->

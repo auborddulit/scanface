@@ -28,6 +28,10 @@ data class Papier(
     val envoiIncertain: Boolean = false,
     /** La forme de son dossier du mois. Null : il va directement dans [dossier]. */
     val mois: DossierMois? = DossierMois.DEFAUT,
+    /** Photographié avec l'app : le téléphone en a le seul exemplaire. */
+    val photo: Boolean = false,
+    /** Faux si aucune page n'a été reconnue sur la photo, gardée entière. */
+    val pageTrouvee: Boolean = true,
 ) {
     /** « Factures/2026-12 », selon la date du papier et non celle de l'envoi. « Factures » sans dossier du mois. */
     val dossierFinal: String get() = listOfNotNull(dossier.ifEmpty { null }, mois?.nom(date)).joinToString("/")

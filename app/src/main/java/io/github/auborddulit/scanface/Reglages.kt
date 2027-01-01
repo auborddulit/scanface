@@ -53,6 +53,20 @@ class Reglages(contexte: Context) {
         prefs.edit().putString(ACCENT, choix.cle).apply()
     }
 
+    /** Après « Envoyer » : revenir à la photo, pour enchaîner les papiers, plutôt qu'à l'accueil. */
+    var photoApresEnvoi by mutableStateOf(prefs.getBoolean(PHOTO_APRES_ENVOI, false))
+        private set
+
+    fun choisirPhotoApresEnvoi(oui: Boolean) {
+        photoApresEnvoi = oui
+        prefs.edit().putBoolean(PHOTO_APRES_ENVOI, oui).apply()
+    }
+
+    /** L'accès à l'appareil photo a déjà été demandé une fois : ensuite, seulement quand l'utilisateur touche le bouton. */
+    val photoDemandee: Boolean get() = prefs.getBoolean(PHOTO_DEMANDEE, false)
+
+    fun noterPhotoDemandee() = prefs.edit().putBoolean(PHOTO_DEMANDEE, true).apply()
+
     /** Un bouton tel qu'il est gardé. Sans nom ou sans dossier choisi, c'est « Factures » ou « Garanties », dans la langue de l'app. */
     private data class Garde(val id: String, val nom: String?, val dossier: String?, val mois: DossierMois? = DossierMois.DEFAUT)
 
@@ -168,6 +182,8 @@ class Reglages(contexte: Context) {
         const val AUTRE_DOSSIER = "autre_dossier"
         const val AUTRE_MOIS = "autre_mois"
         const val THEME = "theme"
+        const val PHOTO_APRES_ENVOI = "photo_apres_envoi"
+        const val PHOTO_DEMANDEE = "photo_demandee"
         const val ACCENT = "accent"
     }
 }

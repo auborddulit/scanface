@@ -10,9 +10,9 @@
 - [x] **Empreinte de la clé** : notée dans `fabrication.yml`. Une version signée avec une autre clé n'est pas publiée.
 - [x] **Couleur de l'icône** (#FFFF66, jaune citron) : ajoutée au kit.
 - [x] **Pack Mister Trait** : l'icône y est depuis le 01/01/2027.
-- [ ] **Étape 1** : connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit. Publiée ; le propriétaire l'essaie sur son téléphone, avec son vrai Nextcloud.
-- **Ne pas commencer l'étape 2 sans l'accord du propriétaire.**
-- [ ] Étape 2 : photo et recadrage.
+- [x] **Étape 1** : connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit. Publiée (0.1.12). Son essai avec le vrai Nextcloud du propriétaire n'a pas été raconté en détail.
+- [ ] **Étape 2** : photo et recadrage. Codée le 01/01/2027, avec l'accord du propriétaire ; reste son essai sur le téléphone : l'appareil photo et le modèle n'ont jamais tourné sur un vrai téléphone.
+- **Ne pas commencer l'étape 3 sans l'accord du propriétaire.**
 - [ ] Étape 3 : lecture du titre et de la date, texte dans le PDF.
 - [ ] Étape 4 : garanties, tâche de rappel, accueil complet.
 
@@ -22,6 +22,7 @@
 - 01/01/2027 : icône « mauvaise humeur », fond jaune citron et signature « Dis bonjour à mon petit scan ! » choisis par le propriétaire.
 - 01/01/2027 : maquettes de l'étape 1 validées (`docs/maquettes/4` à `6`), avec « Ajouter un bouton ». Le visage qu'on y voit est une ébauche.
 - 01/01/2027 : le dossier du mois se règle bouton par bouton (oui ou non, et quatre formes de nom). Maquettes validées : `docs/maquettes/7` et `8`.
+- 01/01/2027, étape 2 : rendu automatique (en couleurs si le papier en a, sinon en gris), sans réglage. Après « Envoyer », retour à l'accueil, avec un réglage pour revenir à la photo. Sans page trouvée, la photo est gardée entière. Maquettes validées : `docs/maquettes/9` à `12`.
 
 ### Prises par Claude pendant l'étape 1
 
@@ -35,6 +36,16 @@
 - Les garanties se rangent sans durée jusqu'à l'étape 4.
 - Le nom et le dossier de départ de « Factures » et « Garanties » suivent la langue de l'app, tant que le dossier n'a été ni choisi ni utilisé.
 - La langue des noms de mois est gardée avec le choix : « 2027-02 février » ne devient pas « February » si la langue de l'app change. Un papier déjà en attente garde le dossier qu'il avait.
+
+### Prises par Claude pendant l'étape 2
+
+- La recherche et le redressement de la page reprennent le code de FairScan, tel quel, dans le module `page` (voir `page/README.md`). Le modèle est dans le dépôt : la fabrication ne télécharge rien de plus. Il est publié en GPL-3.0 ; les photos qui ont servi à l'entraîner sont en CC BY-NC-SA et ne sont pas dans l'app.
+- CameraX et LiteRT sont des bibliothèques libres écrites par Google, pas des services Google : elles tournent sur le téléphone, sans compte ni réseau.
+- L'APK ne vise que les processeurs 64 bits (`arm64-v8a`), pour rester léger.
+- Le PDF est écrit par l'app elle-même (`PdfUnePage`) : celui d'Android serait bien plus lourd. L'étape 3 devra y ajouter le texte.
+- Quitter « Vérifier » après une photo demande confirmation : c'est le seul exemplaire (règle 3).
+- Prendre une photo efface le message du papier d'avant : il cachait « Envoyer » sur l'écran suivant.
+- Un PDF partagé n'allume pas l'appareil photo.
 
 ## À signaler au kit
 

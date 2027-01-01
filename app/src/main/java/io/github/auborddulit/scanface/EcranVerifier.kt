@@ -67,7 +67,7 @@ import io.github.auborddulit.scanface.papiers.enCle
 @Composable
 fun EcranVerifier(
     atelier: Atelier, papier: Papier, correction: Boolean,
-    onAutrePdf: (Papier) -> Unit, onEnvoyer: (Papier) -> Unit, onRetour: () -> Unit,
+    onAutre: (Papier) -> Unit, onEnvoyer: (Papier) -> Unit, onRetour: () -> Unit,
 ) {
     val c = Kit.couleurs
     val clavier = LocalFocusManager.current
@@ -87,7 +87,7 @@ fun EcranVerifier(
         EnTeteSecondaire(stringResource(R.string.verifier), onRetour)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             val bords = Modifier.padding(horizontal = 16.dp)
-            CartePdf(atelier, papier, bords, onAutrePdf = { onAutrePdf(resultat) }.takeUnless { correction })
+            CartePapier(atelier, papier, bords, onAutre = { onAutre(resultat) }.takeUnless { correction })
             TitreSection(stringResource(R.string.ranger_dans), bords)
             RangeeFiltres(
                 atelier.reglages.boutons.map { Filtre(it.id, it.nom) } + Filtre(Bouton.AUTRE, stringResource(R.string.autre)),
@@ -130,9 +130,9 @@ fun EcranVerifier(
     }
 }
 
-/** La première page, le nom du fichier et son nombre de pages : de quoi reconnaître le papier. */
+/** La première page ; pour un PDF importé, son nom et son nombre de pages ; pour une photo, si la page n'a pas été trouvée. */
 @Composable
-private fun CartePdf(atelier: Atelier, papier: Papier, modifier: Modifier, onAutrePdf: (() -> Unit)?) {
+private fun CartePapier(atelier: Atelier, papier: Papier, modifier: Modifier, onAutre: (() -> Unit)?) {
     val c = Kit.couleurs
     val largeur = with(LocalDensity.current) { 64.dp.roundToPx() }
     val image by produceState<Bitmap?>(null, papier.id) { value = atelier.vignette(papier.id, largeur) }
@@ -147,14 +147,18 @@ private fun CartePdf(atelier: Atelier, papier: Papier, modifier: Modifier, onAut
                 if (papier.nomDOrigine.isNotEmpty()) {
                     Text(papier.nomDOrigine, style = MaterialTheme.typography.labelLarge, color = c.texte, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                 }
-                if (papier.pages > 0) Aide(pluralStringResource(R.plurals.pages, papier.pages, papier.pages))
-                if (onAutrePdf != null) {
+                if (papier.photo && !papier.pageTrouvee) {
+                    Text(stringResource(R.string.page_non_trouvee), style = MaterialTheme.typography.labelLarge, color = c.texte)
+                    Aide(stringResource(R.string.page_non_trouvee_aide))
+                }
+                if (papier.pages > 0 && !papier.photo) Aide(pluralStringResource(R.plurals.pages, papier.pages, papier.pages))
+                if (onAutre != null) {
                     OutlinedButton(
-                        onClick = onAutrePdf, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp),
+                        onClick = onAutre, modifier = Modifier.padding(top = 4.dp).heightIn(min = 48.dp), shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, c.texteAttenue), colors = ButtonDefaults.outlinedButtonColors(contentColor = c.accent),
                         contentPadding = PaddingValues(horizontal = 20.dp),
                     ) {
-                        Text(stringResource(R.string.autre_pdf), style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(if (papier.photo) R.string.photo_reprendre else R.string.autre_pdf), style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

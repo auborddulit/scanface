@@ -8,7 +8,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -27,13 +29,17 @@ import io.github.auborddulit.kit.ModeTheme
 import io.github.auborddulit.kit.nextcloud.Coffre
 import io.github.auborddulit.scanface.nextcloud.Dav
 import io.github.auborddulit.scanface.nextcloud.Fichiers
+import io.github.auborddulit.scanface.papiers.Depot
 import io.github.auborddulit.scanface.papiers.FormeMois
+import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import mockwebserver3.MockResponse
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,14 +74,21 @@ class AppliTest {
 
     @After fun fermer() = faux.close()
 
-    private fun ouvrir(connecte: Boolean = true): Atelier {
+    private val appareil = AppareilDEssai()
+    private val numeriseur = NumeriseurDEssai()
+
+    /** Ouvre l'app. Elle s'ouvre sur la photo ; [surPhoto] faux : on touche aussitôt la maison, pour être à l'accueil. */
+    private fun ouvrir(connecte: Boolean = true, surPhoto: Boolean = false, permise: Boolean = true): Atelier {
+        if (permise) shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
         val coffre = Coffre(RangementDEssai(), ChiffreDEssai())
         if (connecte) coffre.garderCompte(faux.compte)
         val atelier = Atelier(
             app, coffre = coffre, http = faux.http(), fichiers = Fichiers(Dav(faux.client())), lecteur = LecteurDEssai,
             io = Dispatchers.Unconfined, planifier = { planifies++ }, aujourdhui = { LocalDate.of(2027, 1, 15) },
+            numeriseur = numeriseur, appareil = appareil,
         )
         regle.setContent { KitTheme(atelier.reglages.theme, atelier.reglages.accent) { Appli(atelier) } }
+        if (connecte && !surPhoto) regle.onNodeWithContentDescription(texte(R.string.accueil)).performClick()
         return atelier
     }
 
@@ -278,6 +291,161 @@ class AppliTest {
         regle.onNodeWithText("0.1", substring = true).assertIsDisplayed()
         repeat(3) { regle.onNodeWithContentDescription("Retour").performClick() }
         regle.onNodeWithText(app.getString(R.string.vide_titre)).assertIsDisplayed()
+    }
+
+    private fun photographier() {
+        regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).performClick()
+        regle.waitForIdle()
+    }
+
+    private fun toucher(id: Int) = regle.onNodeWithText(texte(id)).performClick()
+
+    @Test fun `ouvrir, photographier, envoyer`() {
+        val atelier = ouvrir(surPhoto = true)
+        regle.onNodeWithText(texte(R.string.page_cadrer)).assertIsDisplayed()
+        regle.runOnIdle { appareil.viseur!!.contour = AppareilDEssai.PAGE }
+        regle.onNodeWithText(texte(R.string.page_trouvee)).assertIsDisplayed()
+        photographier()
+        assertNull(appareil.viseur) // éteint dès que la photo est prise
+        regle.onNodeWithText(texte(R.string.photo_reprendre)).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.page_non_trouvee)).assertDoesNotExist()
+        taper("EDF")
+        toucher(R.string.envoyer)
+        regle.onNodeWithText(texte(R.string.arrive, "EDF", "Factures / 2027-01")).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.vide_titre)).assertIsDisplayed() // l'accueil, par défaut
+        assertArrayEquals(pdfDEssai("Photo 1"), faux.fichiers["Factures/2027-01/EDF 2027-01-15.pdf"])
+        assertTrue(atelier.depot.papiers.value.isEmpty())
+        regle.onNodeWithContentDescription(texte(R.string.scanner)).performClick()
+        regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertIsDisplayed()
+    }
+
+    @Test @Config(fontScale = 2f) fun `en gros texte, l'image en direct ne change pas de taille`() {
+        ouvrir(surPhoto = true)
+        val lumiere = regle.onNodeWithContentDescription(texte(R.string.lumiere_allumer))
+        val avant = lumiere.getUnclippedBoundsInRoot()
+        regle.runOnIdle { appareil.viseur!!.contour = AppareilDEssai.PAGE }
+        regle.onNodeWithText(texte(R.string.page_trouvee)).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.page_cadrer_aide)).assertDoesNotExist()
+        assertEquals(avant, lumiere.getUnclippedBoundsInRoot())
+    }
+
+    @Test fun `sans page trouvee, la photo est gardee entiere et l'app le dit`() {
+        numeriseur.pageTrouvee = false
+        val atelier = ouvrir(surPhoto = true)
+        photographier()
+        regle.onNodeWithText(texte(R.string.page_non_trouvee)).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.page_non_trouvee_aide)).assertIsDisplayed()
+        assertEquals(1, atelier.depot.papiers.value.size)
+        // Retrouvé tel quel si Android ferme l'app.
+        val relu = Depot(File(app.filesDir, "papiers")).papiers.value.single()
+        assertTrue(relu.photo && !relu.pageTrouvee)
+    }
+
+    @Test fun `reprendre la photo garde ce qui est tape, et l'ancienne jusqu'a la nouvelle`() {
+        val atelier = ouvrir(surPhoto = true)
+        photographier()
+        taper("EDF", "28122026")
+        val ancien = atelier.depot.papiers.value.single().id
+        toucher(R.string.photo_reprendre)
+        assertEquals(listOf(ancien), atelier.depot.papiers.value.map { it.id })
+        regle.onNodeWithContentDescription(texte(R.string.photo_annuler)).performClick()
+        regle.onNodeWithText("EDF 2026-12-28.pdf").assertIsDisplayed()
+
+        toucher(R.string.photo_reprendre)
+        numeriseur.panne = IllegalStateException()
+        photographier()
+        assertEquals(listOf(ancien), atelier.depot.papiers.value.map { it.id })
+        numeriseur.panne = null
+        photographier()
+        regle.onNodeWithText("EDF 2026-12-28.pdf").assertIsDisplayed()
+        val nouveau = atelier.depot.papiers.value.single()
+        assertNotEquals(ancien, nouveau.id)
+        assertArrayEquals(pdfDEssai("Photo 2"), atelier.depot.pdf(nouveau.id).readBytes())
+    }
+
+    @Test fun `quitter une photo pas envoyee demande confirmation`() {
+        val atelier = ouvrir(surPhoto = true)
+        photographier()
+        regle.onNodeWithContentDescription("Retour").performClick()
+        regle.onNodeWithText(texte(R.string.abandon_texte)).assertIsDisplayed()
+        regle.onNodeWithText("Annuler").performClick()
+        assertEquals(1, atelier.depot.papiers.value.size)
+        regle.onNodeWithContentDescription("Retour").performClick()
+        regle.onNode(hasText(texte(R.string.supprimer)) and hasClickAction()).performClick()
+        regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertIsDisplayed()
+        assertTrue(atelier.depot.papiers.value.isEmpty())
+    }
+
+    @Test fun `une photo ratee est annoncee, et on peut recommencer`() {
+        val atelier = ouvrir(surPhoto = true)
+        val bonne = appareil.photo
+        for (rate in listOf<() -> Unit>({ appareil.photo = null }, { appareil.photo = bonne; numeriseur.panne = OutOfMemoryError() })) {
+            rate()
+            photographier()
+            regle.onNodeWithText(texte(R.string.photo_ratee)).assertIsDisplayed()
+            regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertIsEnabled()
+        }
+        assertTrue(atelier.depot.papiers.value.isEmpty())
+        numeriseur.panne = null
+        photographier()
+        assertEquals(1, atelier.depot.papiers.value.size)
+    }
+
+    @Test fun `on peut choisir de revenir a la photo apres l'envoi`() {
+        val atelier = ouvrir()
+        regle.onNodeWithContentDescription("Réglages").performClick()
+        regle.onNodeWithText(texte(R.string.photo)).performScrollTo().performClick()
+        assertTrue(Reglages(app).photoApresEnvoi)
+        regle.onNodeWithContentDescription("Retour").performClick()
+        regle.onNodeWithContentDescription(texte(R.string.scanner)).performClick()
+        photographier()
+        taper("EDF")
+        toucher(R.string.envoyer)
+        regle.onNodeWithText(texte(R.string.arrive, "EDF", "Factures / 2027-01")).assertIsDisplayed()
+        regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertIsDisplayed()
+
+        // Un papier qui ne part pas ne passe pas inaperçu.
+        faux.auLieuDeRanger = { MockResponse(code = 503) }
+        photographier()
+        regle.onNodeWithText(texte(R.string.arrive, "EDF", "Factures / 2027-01")).assertDoesNotExist() // il cacherait « Envoyer »
+        taper("Eau")
+        toucher(R.string.envoyer)
+        // Le bandeau vient quand l'envoi a échoué, un instant après l'écran : on l'attend, mais pas pour toujours.
+        val attente = texte(R.string.attente_photo, "Eau", texte(R.string.raison_serveur))
+        regle.waitUntil(5_000) { regle.onAllNodesWithText(attente).fetchSemanticsNodes().isNotEmpty() }
+        regle.onNodeWithText(attente).assertIsDisplayed()
+        regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertIsDisplayed()
+        assertEquals(1, atelier.depot.papiers.value.size)
+    }
+
+    @Test fun `l'appareil photo bloque s'explique, et l'accueil reste accessible`() {
+        ouvrir(surPhoto = true, permise = false)
+        regle.onNodeWithText(texte(R.string.photo_bloquee)).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.photo_autoriser)).assertIsDisplayed()
+        regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertDoesNotExist()
+        assertNull(appareil.viseur)
+        assertTrue(Reglages(app).photoDemandee)
+        regle.onNodeWithContentDescription(texte(R.string.accueil)).performClick()
+        regle.onNodeWithText(texte(R.string.vide_titre)).assertIsDisplayed()
+    }
+
+    @Test fun `un appareil photo en panne se relance, la lumiere s'allume`() {
+        ouvrir(surPhoto = true)
+        regle.onNodeWithContentDescription(texte(R.string.lumiere_allumer)).performClick()
+        regle.onNodeWithContentDescription(texte(R.string.lumiere_eteindre)).assertIsDisplayed()
+        regle.runOnIdle { appareil.viseur!!.enPanne = true }
+        regle.onNodeWithText(texte(R.string.photo_panne)).assertIsDisplayed()
+        toucher(R.string.photo_reessayer)
+        regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertIsEnabled()
+    }
+
+    @Test fun `un PDF partage n'allume pas l'appareil photo`() {
+        val atelier = ouvrir(surPhoto = true)
+        atelier.recevoir()
+        assertNull(appareil.viseur)
+        regle.onNodeWithText(texte(R.string.autre_pdf)).assertIsDisplayed()
+        regle.onNodeWithContentDescription("Retour").performClick() // l'original existe ailleurs : pas de question
+        assertTrue(atelier.depot.papiers.value.isEmpty())
     }
 
     @Test fun `les reglages se retrouvent`() {
