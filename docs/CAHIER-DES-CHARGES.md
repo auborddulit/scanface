@@ -11,7 +11,7 @@ Ranger un papier administratif dans son Nextcloud avec le moins d'appuis possibl
 
 ## Les écrans
 
-Maquettes validées le 01/01/2027, dans [`maquettes/`](maquettes). La couleur d'accent y est un exemple.
+Maquettes validées le 01/01/2027, dans [`maquettes/`](maquettes). La couleur d'accent y est un exemple, et l'icône de l'accueil y est une ébauche : la vraie est dans `branding/`.
 
 1. **Photo** (`1-photo.png`) : c'est l'écran d'ouverture. Le contour de la page est cherché en direct. Un appui prend la photo, puis la page est recadrée et redressée toute seule. Une maison mène à l'accueil, un éclair allume la lumière, une feuille importe un PDF.
 2. **Vérifier** (`2-verifier-facture.png`, `2-verifier-garantie.png`) : où ranger, le titre et la date, puis « Envoyer ». L'adresse exacte du futur fichier est toujours affichée. « Reprendre la photo » recommence ; pour un PDF importé, c'est « Choisir un autre PDF ».
