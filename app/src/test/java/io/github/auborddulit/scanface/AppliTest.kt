@@ -398,7 +398,10 @@ class AppliTest {
         photographier()
         taper("Eau")
         toucher(R.string.envoyer)
-        regle.onNodeWithText(texte(R.string.attente_photo, "Eau", texte(R.string.raison_serveur))).assertIsDisplayed()
+        // Le bandeau vient quand l'envoi a échoué, un instant après l'écran : on l'attend, mais pas pour toujours.
+        val attente = texte(R.string.attente_photo, "Eau", texte(R.string.raison_serveur))
+        regle.waitUntil(5_000) { regle.onAllNodesWithText(attente).fetchSemanticsNodes().isNotEmpty() }
+        regle.onNodeWithText(attente).assertIsDisplayed()
         regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertIsDisplayed()
         assertEquals(1, atelier.depot.papiers.value.size)
     }
