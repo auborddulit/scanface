@@ -26,9 +26,15 @@ import io.github.auborddulit.scanface.papiers.LecteurAndroid
 import io.github.auborddulit.scanface.papiers.LecteurPdf
 import io.github.auborddulit.scanface.papiers.Papier
 import io.github.auborddulit.scanface.papiers.Refus
+import io.github.auborddulit.scanface.photo.AppareilCameraX
+import io.github.auborddulit.scanface.photo.AppareilPhoto
+import io.github.auborddulit.scanface.photo.Numeriseur
+import io.github.auborddulit.scanface.photo.NumeriseurAndroid
+import io.github.auborddulit.scanface.photo.Photo
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +57,8 @@ class Atelier(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val planifier: () -> Unit = { EnvoiDeFond.planifier(contexte) },
     val aujourdhui: () -> LocalDate = LocalDate::now,
+    private val numeriseur: Numeriseur = NumeriseurAndroid(contexte),
+    val appareil: AppareilPhoto = AppareilCameraX(numeriseur),
 ) {
     val reglages = Reglages(contexte)
     val depot = Depot(File(contexte.filesDir, "papiers"))
@@ -66,6 +74,10 @@ class Atelier(
     var importEnCours by mutableStateOf(false)
         private set
 
+    /** Une photo vient d'être prise, et n'est pas encore un papier. */
+    var scanEnCours by mutableStateOf(false)
+        private set
+
     init {
         // Connexion faite ou refaite : ce qui attendait peut partir.
         portee.launch {
@@ -75,6 +87,14 @@ class Atelier(
                     envoyer()
                 }
             }
+        }
+    }
+
+    /** Garde ce qui est tapé sur « Vérifier » pendant qu'on refait la photo. Un téléphone plein n'y change rien : le papier, lui, est déjà écrit. */
+    fun retenir(papier: Papier) {
+        try {
+            depot.enregistrer(papier)
+        } catch (_: IOException) {
         }
     }
 
@@ -129,6 +149,48 @@ class Atelier(
         }
     }
 
+    /**
+     * Fait un PDF de la [photo], puis l'ouvre sur « Vérifier ». Le travail continue même si l'écran se ferme.
+     * [photo] : null si elle a raté. [remplace] : le papier dont on refait la photo ; il reste tant que la nouvelle n'est pas écrite.
+     */
+    fun scanner(photo: Photo?, remplace: Papier? = null) {
+        if (photo == null) {
+            refus.trySend(Refus.PHOTO_RATEE)
+            return
+        }
+        if (scanEnCours) return
+        scanEnCours = true
+        portee.launch {
+            try {
+                withContext(io) {
+                    val scan = numeriseur.scanner(photo)
+                    depot.ajouter(scan.pdf.inputStream()) { _, id ->
+                        (remplace ?: nouveau(id, "", 1)).copy(id = id, nomDOrigine = "", pages = 1, photo = true, pageTrouvee = scan.pageTrouvee)
+                    }
+                }
+                if (remplace != null) depot.retirer(remplace.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                refus.trySend(if (e.telephonePlein()) Refus.PLUS_DE_PLACE else Refus.PHOTO_RATEE)
+            } catch (_: OutOfMemoryError) {
+                refus.trySend(Refus.PHOTO_RATEE)
+            } catch (_: LinkageError) {
+                refus.trySend(Refus.PHOTO_RATEE) // Téléphone sans la bonne version des bibliothèques.
+            } finally {
+                scanEnCours = false
+            }
+        }
+    }
+
+    /** Un papier qui arrive, avec le dernier choix de « Ranger dans ». */
+    private fun nouveau(id: String, nom: String, pages: Int): Papier {
+        val choix = reglages.dernierChoix()
+        return Papier(id, "", aujourdhui(), choix.dossier, choix.id, nom, pages, Etat.A_VERIFIER, System.currentTimeMillis(), mois = choix.mois)
+    }
+
+    private fun Throwable.telephonePlein() = generateSequence(this) { it.cause }.take(8).any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
+
     private fun copier(adresse: Uri, remplace: Papier?): Papier {
         // Seulement ce qu'une autre app prête : jamais un chemin de fichier, qui pourrait viser les fichiers de Scanface.
         if (adresse.scheme != ContentResolver.SCHEME_CONTENT) throw FichierRefuse(Refus.ILLISIBLE)
@@ -138,15 +200,11 @@ class Atelier(
                 depot.ajouter(flux) { copie, id ->
                     val pages = lecteur.pages(copie)
                     val nom = nomDe(adresse)
-                    remplace?.copy(id = id, nomDOrigine = nom, pages = pages) ?: run {
-                        val choix = reglages.dernierChoix()
-                        Papier(id, "", aujourdhui(), choix.dossier, choix.id, nom, pages, Etat.A_VERIFIER, System.currentTimeMillis(), mois = choix.mois)
-                    }
+                    (remplace ?: nouveau(id, nom, pages)).copy(id = id, nomDOrigine = nom, pages = pages, photo = false, pageTrouvee = true)
                 }
             }
         } catch (e: IOException) {
-            val plein = generateSequence<Throwable>(e) { it.cause }.take(8).any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
-            throw FichierRefuse(if (plein) Refus.PLUS_DE_PLACE else Refus.ILLISIBLE)
+            throw FichierRefuse(if (e.telephonePlein()) Refus.PLUS_DE_PLACE else Refus.ILLISIBLE)
         } catch (_: SecurityException) {
             throw FichierRefuse(Refus.ILLISIBLE)
         }

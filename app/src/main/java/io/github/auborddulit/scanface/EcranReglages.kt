@@ -42,6 +42,7 @@ import io.github.auborddulit.kit.PiedDeVersion
 import io.github.auborddulit.kit.SectionApparence
 import io.github.auborddulit.kit.SectionCompte
 import io.github.auborddulit.kit.SectionLangue
+import io.github.auborddulit.kit.Selecteur
 import io.github.auborddulit.kit.Separateur
 import io.github.auborddulit.kit.TitreSection
 import io.github.auborddulit.kit.nextcloud.Adresse
@@ -65,6 +66,13 @@ fun EcranReglages(atelier: Atelier, onAPropos: () -> Unit, onRetour: () -> Unit)
                 SectionCompte(Adresse.nomAffiche(compte.serveur), compte.utilisateur, onDeconnecter = { deconnexion = true })
             }
             SectionRangerDans(atelier)
+            TitreSection(stringResource(R.string.apres_envoi))
+            Carte {
+                Selecteur(
+                    listOf(false to stringResource(R.string.accueil), true to stringResource(R.string.photo)),
+                    reglages.photoApresEnvoi, reglages::choisirPhotoApresEnvoi,
+                )
+            }
             SectionApparence(reglages.theme, reglages::choisirTheme, reglages.accent, reglages::choisirAccent)
             SectionLangue()
             TitreSection(stringResource(KitR.string.kit_section_l_appli))

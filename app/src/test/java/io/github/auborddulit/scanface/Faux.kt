@@ -2,6 +2,10 @@ package io.github.auborddulit.scanface
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Modifier
 import io.github.auborddulit.kit.code.Chiffre
 import io.github.auborddulit.kit.code.Rangement
 import io.github.auborddulit.kit.nextcloud.Http
@@ -12,6 +16,11 @@ import io.github.auborddulit.scanface.papiers.FichierRefuse
 import io.github.auborddulit.scanface.papiers.LecteurAndroid
 import io.github.auborddulit.scanface.papiers.LecteurPdf
 import io.github.auborddulit.scanface.papiers.Refus
+import io.github.auborddulit.scanface.photo.AppareilPhoto
+import io.github.auborddulit.scanface.photo.Numeriseur
+import io.github.auborddulit.scanface.photo.Photo
+import io.github.auborddulit.scanface.photo.Scan
+import io.github.auborddulit.scanface.photo.Viseur
 import java.io.File
 import java.net.URLEncoder
 import java.util.TreeMap
@@ -26,6 +35,8 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import org.fairscan.imageprocessing.Point
+import org.fairscan.imageprocessing.Quad
 
 /** Un PDF inventé. [LecteurDEssai] compte une page par « /Page ». */
 fun pdfDEssai(texte: String = "Facture inventée", pages: Int = 1) = ("%PDF-1.4\n$texte\n" + "/Page\n".repeat(pages)).toByteArray()
@@ -41,6 +52,44 @@ object LecteurDEssai : LecteurPdf {
 
     override fun vignette(pdf: File, largeur: Int): Bitmap =
         Bitmap.createBitmap(largeur, largeur * 4 / 3, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE) }
+}
+
+/** Un appareil photo sans image : l'essai décide de ce qu'il voit, et de la photo qu'il rend. */
+class AppareilDEssai : AppareilPhoto {
+    /** Le viseur de l'écran photo affiché, ou null s'il n'est pas à l'écran : l'appareil photo est alors éteint. */
+    var viseur: Viseur? = null
+    var photo: Photo? = Photo(Bitmap.createBitmap(30, 40, Bitmap.Config.ARGB_8888), 90)
+    var prises = 0
+
+    @Composable
+    override fun Apercu(viseur: Viseur, modifier: Modifier) {
+        DisposableEffect(viseur) {
+            this@AppareilDEssai.viseur = viseur
+            viseur.aUneLumiere = true
+            viseur.eclairer = { viseur.lumiere = it }
+            viseur.prendre = { prises++; photo }
+            viseur.pret = true
+            onDispose { this@AppareilDEssai.viseur = null }
+        }
+        Box(modifier)
+    }
+
+    companion object {
+        val PAGE = Quad(Point(0.15, 0.1), Point(0.85, 0.12), Point(0.9, 0.88), Point(0.1, 0.9))
+    }
+}
+
+/** Fait un PDF inventé, à la place du modèle et d'OpenCV, qui n'existent ici que pour Android. */
+class NumeriseurDEssai : Numeriseur {
+    var pageTrouvee = true
+    var panne: Throwable? = null
+    var scans = 0
+
+    override fun contour(image: Bitmap, rotation: Int): Quad? = null
+    override fun scanner(photo: Photo): Scan {
+        panne?.let { throw it }
+        return Scan(pdfDEssai("Photo ${++scans}"), pageTrouvee)
+    }
 }
 
 /** Le chiffrement du téléphone n'existe pas sur l'ordinateur des essais. */

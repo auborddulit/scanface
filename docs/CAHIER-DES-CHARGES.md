@@ -13,8 +13,8 @@ Ranger un papier administratif dans son Nextcloud avec le moins d'appuis possibl
 
 Maquettes validées le 01/01/2027, dans [`maquettes/`](maquettes). La couleur d'accent y est un exemple, et l'icône de l'accueil y est une ébauche : la vraie est dans `branding/`.
 
-1. **Photo** (`1-photo.png`) : c'est l'écran d'ouverture. Le contour de la page est cherché en direct. Un appui prend la photo, puis la page est recadrée et redressée toute seule. Une maison mène à l'accueil, un éclair allume la lumière, une feuille importe un PDF.
-2. **Vérifier** (`2-verifier-facture.png`, `2-verifier-garantie.png`) : où ranger, le titre et la date, puis « Envoyer ». L'adresse exacte du futur fichier est toujours affichée. « Reprendre la photo » recommence ; pour un PDF importé, c'est « Choisir un autre PDF ».
+1. **Photo** (`1-photo.png`) : c'est l'écran d'ouverture. Le contour de la page est cherché en direct. Un appui prend la photo, puis la page est recadrée et redressée toute seule. Une maison mène à l'accueil, un éclair allume la lumière, une feuille importe un PDF. Si aucune page n'est trouvée, la photo est gardée entière et l'app le dit (`9-photo-avec-et-sans-page.png`, `10-photo-bloquee-et-page-non-trouvee.png`).
+2. **Vérifier** (`2-verifier-facture.png`, `2-verifier-garantie.png`) : où ranger, le titre et la date, puis « Envoyer ». L'adresse exacte du futur fichier est toujours affichée. « Reprendre la photo » recommence ; pour un PDF importé, c'est « Choisir un autre PDF ». Après « Envoyer », retour à l'accueil ; un réglage permet de revenir plutôt à la photo, pour enchaîner les papiers.
 3. **Accueil** (`3-accueil.png`) : les factures du mois, puis les garanties en cours, celles qui finissent bientôt en premier.
 
 ## Importer un PDF
@@ -25,6 +25,10 @@ Demandé par le propriétaire le 01/01/2027, pour une facture reçue par mail ou
 - On arrive sur le même écran « Vérifier », avec le titre et la date proposés. S'il y a déjà du texte dans le PDF, c'est lui qui est lu ; sinon, la première page est lue comme une photo.
 - **Le PDF est envoyé tel quel**, quel que soit son nombre de pages : ni recadré, ni refabriqué. L'original n'est ni modifié ni effacé.
 - Un fichier qui n'est pas un PDF, un PDF protégé ou abîmé : un message clair, jamais un plantage.
+
+## Le rendu d'une photo
+
+Décidé le 01/01/2027 : **en couleurs si le papier en a, sinon en gris**, sans réglage. Le fond est blanchi et les ombres sont atténuées. Quitter « Vérifier » sans envoyer demande confirmation : le téléphone a le seul exemplaire de la photo.
 
 ## Où vont les fichiers
 
@@ -64,7 +68,7 @@ Un essai sur le téléphone du propriétaire à chaque étape, avant de passer �
 
 ## Pistes techniques (vérifiées le 01/01/2027 dans le code de FairScan 2.5.0)
 
-- FairScan est sous **GPL-3.0**, compatible avec la licence de Scanface. Son module `imageprocessing` (Kotlin et OpenCV) redresse la page et nettoie l'image ; `app` contient la recherche de la page avec un modèle LiteRT, téléchargé à la fabrication depuis `pynicolas/fairscan-segmentation-model` (**vérifier la licence du modèle**). Code repris : garder les en-têtes, citer l'auteur dans « À propos » et le README.
+- FairScan est sous **GPL-3.0**, compatible avec la licence de Scanface. Son module `imageprocessing` (Kotlin et OpenCV) redresse la page et nettoie l'image ; `app` contient la recherche de la page avec un modèle LiteRT, téléchargé à la fabrication depuis `pynicolas/fairscan-segmentation-model` (licence du modèle vérifiée le 01/01/2027 : GPL-3.0). Code repris : garder les en-têtes, citer l'auteur dans « À propos » et le README.
 - Lecture du texte : FairScan emploie `tesseract4android`. Sa police invisible et sa façon d'ajouter le texte au PDF sont dans `AndroidPdfWriter.kt`.
 - FairScan appelé par une autre app (`SCAN_TO_PDF`) rend un PDF **sans texte reconnu**. Un PDF partagé à la main depuis FairScan en contient, si une langue y est installée.
 - Nextcloud : connexion par `kit-nextcloud`. Magnum P.A. range déjà des fichiers sans écraser (`nextcloud/Fichiers.kt`) ; Harry Popote crée des tâches (`NextcloudTasksClient.kt`).

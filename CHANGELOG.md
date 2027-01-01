@@ -10,6 +10,8 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - Première version : l'accueil, les réglages et « À propos ».
 - Connexion à ton Nextcloud, par la page de ton serveur.
 - Un PDF, importé ou partagé depuis une autre app, se range dans ton Nextcloud : tu tapes le titre et la date, tu choisis le dossier.
+- Photographie un papier : l'app trouve la page, la redresse, blanchit le fond et en fait un PDF. C'est maintenant l'écran d'ouverture.
+- Après l'envoi, l'app revient à l'accueil, ou à la photo si tu le choisis dans les réglages.
 - Sans réseau, le PDF attend sur le téléphone, puis part tout seul.
 - Dans les réglages, chaque bouton peut se passer du dossier du mois, ou changer la forme de son nom.
 - Corrigé : les boutons « Factures » et « Garanties » suivent la langue de l'app.
@@ -20,6 +22,8 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - First version: home screen, settings and About.
 - Sign in to your Nextcloud, through your server's own page.
 - A PDF, imported or shared from another app, gets filed in your Nextcloud: you type the title and the date, and pick the folder.
+- Photograph a paper: the app finds the page, straightens it, whitens the background and makes a PDF. This is now the opening screen.
+- After sending, the app goes back to the home screen, or to the camera if you choose so in settings.
 - Without a network, the PDF waits on the phone, then leaves on its own.
 - In settings, each button can do without the month folder, or change how it is named.
 - Fixed: the “Invoices” and “Warranties” buttons follow the app's language.
