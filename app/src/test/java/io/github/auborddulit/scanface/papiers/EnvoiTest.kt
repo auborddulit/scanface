@@ -62,11 +62,34 @@ class EnvoiTest {
         assertEquals(Panne.SERVEUR_MUET, expediteur.pannes.value[papier.id])
 
         depot = Depot(lieu) // l'app redémarre
-        assertEquals(listOf(papier), depot.papiers.value)
+        assertEquals(listOf(papier.copy(envoiIncertain = true)), depot.papiers.value)
         assertArrayEquals(pdfDEssai("EDF"), depot.pdf(papier.id).readBytes())
         faux.auLieuDeRanger = null
         assertEquals(Bilan.TOUT_EST_PARTI, expediteur(depot).envoyerTout())
         assertTrue(depot.papiers.value.isEmpty())
+    }
+
+    @Test fun `le meme papier envoye deux fois recoit un numero, mais pas un papier dont la reponse s'est perdue`() = runBlocking {
+        val noms = { faux.fichiers.keys.filter { it.endsWith(".pdf") }.map { it.substringAfterLast('/') } }
+        ajouter("EDF")
+        faux.coupures = 1_000
+        assertEquals(Bilan.A_REPRENDRE, expediteur.envoyerTout())
+        faux.coupures = 0
+        depot = Depot(lieu) // l'app redémarre : le doute est resté noté
+        expediteur = expediteur(depot)
+        assertEquals(Bilan.TOUT_EST_PARTI, expediteur.envoyerTout())
+        assertEquals(listOf("EDF 2026-12-28.pdf"), noms())
+        ajouter("EDF")
+        assertEquals(Bilan.TOUT_EST_PARTI, expediteur.envoyerTout())
+        assertEquals(listOf("EDF 2026-12-28 (2).pdf", "EDF 2026-12-28.pdf"), noms())
+        assertTrue(expediteur.arrivee.first().renomme)
+    }
+
+    @Test fun `un refus net ne laisse pas de doute`() = runBlocking {
+        val papier = ajouter("EDF")
+        faux.auLieuDeRanger = { MockResponse(code = 507) }
+        expediteur.envoyerTout()
+        assertEquals(listOf(papier), depot.papiers.value)
     }
 
     @Test fun `un dossier refuse n'empeche pas les autres papiers de partir`() = runBlocking {

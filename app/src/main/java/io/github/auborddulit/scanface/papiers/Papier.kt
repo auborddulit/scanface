@@ -25,6 +25,8 @@ data class Papier(
     val pages: Int,
     val etat: Etat,
     val cree: Long,
+    /** Un envoi a commencé sans que le téléphone sache s'il est arrivé : la liaison a coupé, ou l'app s'est fermée. */
+    val envoiIncertain: Boolean = false,
 ) {
     /** Le dossier du mois du papier, et non du mois de l'envoi : « 2026-12 ». */
     val mois: String get() = MOIS.format(date)

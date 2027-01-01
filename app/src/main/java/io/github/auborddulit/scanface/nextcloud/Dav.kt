@@ -50,12 +50,21 @@ internal class EchecDav(val panne: Panne) : Exception()
  *   autre serveur, ou vers une adresse non chiffrée, arrête tout.
  * - Rien n'est écrit dans un journal.
  */
-class Dav(private val client: OkHttpClient = clientSur(), private val agent: String = "Scanface (Android)") {
+class Dav(client: OkHttpClient = clientSur(), private val agent: String = "Scanface (Android)") {
+    // OkHttp renvoie parfois de lui-même une demande dont la liaison a coupé : chaque passage est compté.
+    private val client = client.newBuilder()
+        .addNetworkInterceptor { it.request().tag(Passages::class.java)?.let { p -> p.nombre++ }; it.proceed(it.request()) }
+        .build()
+
+    /** Combien de fois une demande est vraiment partie vers le serveur. */
+    internal class Passages {
+        @Volatile var nombre = 0
+    }
 
     /** Envoie une demande et donne la réponse à [lire]. Les refus qui valent pour tout le compte arrêtent tout. */
     internal fun <T> demander(
         ident: Identifiants, methode: String, adresse: HttpUrl,
-        entetes: Map<String, String> = emptyMap(), corps: RequestBody? = null, lire: (Response, HttpUrl) -> T,
+        entetes: Map<String, String> = emptyMap(), corps: RequestBody? = null, passages: Passages? = null, lire: (Response, HttpUrl) -> T,
     ): T {
         val serveur = ident.serveur.toHttpUrl()
         var cible = adresse
@@ -64,6 +73,7 @@ class Dav(private val client: OkHttpClient = clientSur(), private val agent: Str
                 if (!cible.isHttps || cible.host != serveur.host || cible.port != serveur.port) throw EchecDav(Panne.AUTRE)
                 val demande = Request.Builder().url(cible).method(methode, corps)
                 entetes.forEach { (nom, valeur) -> demande.header(nom, valeur) }
+                passages?.let { demande.tag(Passages::class.java, it) }
                 demande.header("Authorization", authBasic(ident.utilisateur, ident.motDePasse)).header("User-Agent", agent)
                 client.newCall(demande.build()).execute().use { reponse ->
                     when (reponse.code) {
