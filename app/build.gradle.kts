@@ -26,6 +26,8 @@ android {
     }
     // Les bibliothèques de traitement d'image sont compressées dans l'APK : il pèse moitié moins lourd à télécharger.
     packaging.jniLibs.useLegacyPackaging = true
+    // Le modèle se lit directement dans l'APK : compressé, il serait illisible.
+    androidResources.noCompress += "tflite"
 }
 
 dependencies {

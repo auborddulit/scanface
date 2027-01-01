@@ -22,7 +22,7 @@
 - 01/01/2027 : icône « mauvaise humeur », fond jaune citron et signature « Dis bonjour à mon petit scan ! » choisis par le propriétaire.
 - 01/01/2027 : maquettes de l'étape 1 validées (`docs/maquettes/4` à `6`), avec « Ajouter un bouton ». Le visage qu'on y voit est une ébauche.
 - 01/01/2027 : le dossier du mois se règle bouton par bouton (oui ou non, et quatre formes de nom). Maquettes validées : `docs/maquettes/7` et `8`.
-- 01/01/2027, étape 2 : rendu automatique (en couleurs si le papier en a, sinon en gris), sans réglage. Après « Envoyer », retour à l'accueil, avec un réglage pour revenir à la photo. Sans page trouvée, la photo est gardée entière. Maquettes validées : `docs/maquettes/9` à `11`. La `12` (le réglage « Après l'envoi ») répond à sa demande, mais il ne l'a pas encore vue.
+- 01/01/2027, étape 2 : rendu automatique (en couleurs si le papier en a, sinon en gris), sans réglage. Après « Envoyer », retour à l'accueil, avec un réglage pour revenir à la photo. Sans page trouvée, la photo est gardée entière. Maquettes validées : `docs/maquettes/9` à `12`.
 
 ### Prises par Claude pendant l'étape 1
 
@@ -44,7 +44,7 @@
 - L'APK ne vise que les processeurs 64 bits (`arm64-v8a`), pour rester léger.
 - Le PDF est écrit par l'app elle-même (`PdfUnePage`) : celui d'Android serait bien plus lourd. L'étape 3 devra y ajouter le texte.
 - Quitter « Vérifier » après une photo demande confirmation : c'est le seul exemplaire (règle 3).
-- Un appareil photo qui ne répond pas l'explique, avec « Réessayer ». Cet écran n'est pas dans les maquettes ; il ressemble à celui de l'appareil photo bloqué.
+- Prendre une photo efface le message du papier d'avant : il cachait « Envoyer » sur l'écran suivant.
 - Un PDF partagé n'allume pas l'appareil photo.
 
 ## À signaler au kit

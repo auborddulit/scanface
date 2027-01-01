@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -180,9 +182,12 @@ private fun Consigne(enCours: Boolean, pageTrouvee: Boolean) {
     ) {
         val texte = if (enCours) R.string.photo_en_cours else if (pageTrouvee) R.string.page_trouvee else R.string.page_cadrer
         Text(stringResource(texte), style = MaterialTheme.typography.bodyMedium, color = c.texte, textAlign = TextAlign.Center)
-        if (!enCours && !pageTrouvee) {
-            Text(stringResource(R.string.page_cadrer_aide), style = MaterialTheme.typography.bodySmall, color = c.texteSecondaire, textAlign = TextAlign.Center)
-        }
+        // Sa place reste prise quand elle est cachée : sinon, en gros texte, l'image en direct changerait sans cesse de taille.
+        val cachee = enCours || pageTrouvee
+        Text(
+            stringResource(R.string.page_cadrer_aide), if (cachee) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier,
+            style = MaterialTheme.typography.bodySmall, color = c.texteSecondaire, textAlign = TextAlign.Center,
+        )
     }
 }
 

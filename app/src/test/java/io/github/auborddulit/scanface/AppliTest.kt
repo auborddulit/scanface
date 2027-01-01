@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -316,6 +317,16 @@ class AppliTest {
         assertTrue(atelier.depot.papiers.value.isEmpty())
         regle.onNodeWithContentDescription(texte(R.string.scanner)).performClick()
         regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertIsDisplayed()
+    }
+
+    @Test @Config(fontScale = 2f) fun `en gros texte, l'image en direct ne change pas de taille`() {
+        ouvrir(surPhoto = true)
+        val lumiere = regle.onNodeWithContentDescription(texte(R.string.lumiere_allumer))
+        val avant = lumiere.getUnclippedBoundsInRoot()
+        regle.runOnIdle { appareil.viseur!!.contour = AppareilDEssai.PAGE }
+        regle.onNodeWithText(texte(R.string.page_trouvee)).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.page_cadrer_aide)).assertDoesNotExist()
+        assertEquals(avant, lumiere.getUnclippedBoundsInRoot())
     }
 
     @Test fun `sans page trouvee, la photo est gardee entiere et l'app le dit`() {
