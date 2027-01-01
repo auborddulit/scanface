@@ -396,6 +396,7 @@ class AppliTest {
         // Un papier qui ne part pas ne passe pas inaperçu.
         faux.auLieuDeRanger = { MockResponse(code = 503) }
         photographier()
+        regle.onNodeWithText(texte(R.string.arrive, "EDF", "Factures / 2027-01")).assertDoesNotExist() // il cacherait « Envoyer »
         taper("Eau")
         toucher(R.string.envoyer)
         // Le bandeau vient quand l'envoi a échoué, un instant après l'écran : on l'attend, mais pas pour toujours.

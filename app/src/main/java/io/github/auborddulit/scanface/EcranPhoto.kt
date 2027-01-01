@@ -111,6 +111,8 @@ fun EcranPhoto(atelier: Atelier, bandeau: SnackbarHostState, reprend: Papier?, o
                 if (permission.accordee && !viseur.enPanne) {
                     Declencheur(actif = viseur.pret && !enCours) {
                         prise = true
+                        // Le message du papier d'avant cacherait « Envoyer » sur l'écran suivant.
+                        bandeau.currentSnackbarData?.dismiss()
                         portee.launch {
                             atelier.scanner(viseur.prendre(), reprend)
                             // Réussie, la photo fait place à « Vérifier ». Sinon, l'image en direct revient ici.
