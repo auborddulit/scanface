@@ -16,7 +16,7 @@ rootProject.name = "scanface"
 include(":app")
 
 // Kit graphisme commun aux apps d'auborddulit (sous-module Git, voir kit-graphisme-app/BRANCHER-LE-KIT.md).
-for (brique in listOf("kit-base", "kit-code", "kit-compose")) {
+for (brique in listOf("kit-base", "kit-code", "kit-compose", "kit-nextcloud")) {
     include(":$brique")
     project(":$brique").projectDir = file("kit-graphisme-app/$brique")
 }
