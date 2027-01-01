@@ -44,6 +44,8 @@ class Expediteur(
     private val fichiers: Fichiers,
     private val compte: () -> Identifiants?,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Finit de lire un papier photographié : le texte doit être dans son PDF avant qu'il parte. */
+    private val lire: suspend (id: String) -> Unit = {},
 ) {
     private val tournee = Mutex()
     private val arrivees = Channel<Arrivee>(Channel.CONFLATED)
@@ -104,9 +106,10 @@ class Expediteur(
         val vus = mutableSetOf<String>()
         while (true) {
             // Relu à chaque tour : un papier a pu s'ajouter, ou être supprimé, entre-temps.
-            val papier = enAttente().firstOrNull { it.id !in vus } ?: break
-            vus += papier.id
+            val suivant = enAttente().firstOrNull { it.id !in vus } ?: break
+            vus += suivant.id
             val ident = compte() ?: return Bilan.CONNEXION_A_REFAIRE
+            val papier = lu(suivant) ?: continue
             val panne = envoyer(ident, papier) ?: continue
             _pannes.value += papier.id to panne
             when (panne) {
@@ -124,6 +127,17 @@ class Expediteur(
             }
         }
         if (enAttente().isEmpty()) Bilan.TOUT_EST_PARTI else Bilan.A_REPRENDRE
+    }
+
+    private suspend fun lu(papier: Papier): Papier? {
+        if (!papier.photo || papier.lecture != Lecture.A_FAIRE) return papier // un PDF importé part tel quel, sans attendre
+        _enCours.value = papier.id
+        try {
+            lire(papier.id)
+        } finally {
+            _enCours.value = null
+        }
+        return depot.papier(papier.id)
     }
 
     private fun enAttente() = depot.papiers.value.filter { it.etat == Etat.EN_ATTENTE && it.id != misDeCote }

@@ -33,6 +33,8 @@ import io.github.auborddulit.scanface.papiers.Depot
 import io.github.auborddulit.scanface.papiers.FormeMois
 import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import mockwebserver3.MockResponse
 import org.junit.After
@@ -76,16 +78,17 @@ class AppliTest {
 
     private val appareil = AppareilDEssai()
     private val numeriseur = NumeriseurDEssai()
+    private val lecteurDeTexte = LecteurDeTexteDEssai()
 
     /** Ouvre l'app. Elle s'ouvre sur la photo ; [surPhoto] faux : on touche aussitôt la maison, pour être à l'accueil. */
-    private fun ouvrir(connecte: Boolean = true, surPhoto: Boolean = false, permise: Boolean = true): Atelier {
+    private fun ouvrir(connecte: Boolean = true, surPhoto: Boolean = false, permise: Boolean = true, io: CoroutineDispatcher = Dispatchers.Unconfined): Atelier {
         if (permise) shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
         val coffre = Coffre(RangementDEssai(), ChiffreDEssai())
         if (connecte) coffre.garderCompte(faux.compte)
         val atelier = Atelier(
             app, coffre = coffre, http = faux.http(), fichiers = Fichiers(Dav(faux.client())), lecteur = LecteurDEssai,
-            io = Dispatchers.Unconfined, planifier = { planifies++ }, aujourdhui = { LocalDate.of(2027, 1, 15) },
-            numeriseur = numeriseur, appareil = appareil,
+            io = io, planifier = { planifies++ }, aujourdhui = { LocalDate.of(2027, 1, 15) },
+            numeriseur = numeriseur, appareil = appareil, texte = lecteurDeTexte,
         )
         regle.setContent { KitTheme(atelier.reglages.theme, atelier.reglages.accent) { Appli(atelier) } }
         if (connecte && !surPhoto) regle.onNodeWithContentDescription(texte(R.string.accueil)).performClick()
@@ -361,6 +364,78 @@ class AppliTest {
         val nouveau = atelier.depot.papiers.value.single()
         assertNotEquals(ancien, nouveau.id)
         assertArrayEquals(pdfDEssai("Photo 2"), atelier.depot.pdf(nouveau.id).readBytes())
+    }
+
+    private val papierLisible = listOf("Eau du Test", "Facture du 28/12/2026", "Merci de votre confiance, à bientôt")
+
+    private fun attendre(texte: String) {
+        regle.waitUntil(5_000) { regle.onAllNodesWithText(texte).fetchSemanticsNodes().isNotEmpty() }
+        regle.onNodeWithText(texte).assertIsDisplayed()
+    }
+
+    @Test fun `le titre et la date se remplissent tout seuls`() {
+        lecteurDeTexte.lignes = papierLisible
+        ouvrir(surPhoto = true)
+        photographier()
+        regle.onNodeWithText(texte(R.string.titre_et_date_lus)).assertIsDisplayed()
+        regle.onNodeWithText("Eau du Test 2026-12-28.pdf").assertIsDisplayed()
+        regle.onNodeWithText("28/12/2026").assertIsDisplayed()
+        // Corriger le titre : il ne reste que la date à signaler.
+        regle.onNodeWithContentDescription(texte(R.string.titre)).performTextReplacement("Eau")
+        regle.onNodeWithText(texte(R.string.date_lue)).assertIsDisplayed()
+        toucher(R.string.envoyer)
+        regle.onNodeWithText(texte(R.string.arrive, "Eau", "Factures / 2026-12")).assertIsDisplayed()
+    }
+
+    @Test fun `une date non trouvee se signale, jusqu'a ce qu'on y touche`() {
+        lecteurDeTexte.lignes = listOf("Eau du Test", "À payer avant le 30/01/2027")
+        ouvrir(surPhoto = true)
+        photographier()
+        regle.onNodeWithText(texte(R.string.date_absente)).assertIsDisplayed()
+        regle.onNodeWithText("Eau du Test 2027-01-15.pdf").assertIsDisplayed()
+        regle.onNodeWithContentDescription(texte(R.string.date)).performClick()
+        regle.onNodeWithText(texte(R.string.date_absente)).assertDoesNotExist()
+        regle.onNodeWithText(texte(R.string.date_aide)).assertIsDisplayed()
+        regle.onNodeWithText("Eau du Test 2027-01-15.pdf").assertIsDisplayed()
+    }
+
+    @Test fun `ce qu'on tape pendant la lecture reste`() {
+        lecteurDeTexte.lignes = papierLisible
+        lecteurDeTexte.barriere = CountDownLatch(1)
+        ouvrir(surPhoto = true, io = Dispatchers.IO)
+        photographier()
+        attendre(texte(R.string.lecture_en_cours))
+        regle.onNodeWithText("15/01/2027").assertIsDisplayed() // grisée, en exemple
+        taper("À moi")
+        regle.onNodeWithText("À moi 2027-01-15.pdf").assertIsDisplayed()
+        lecteurDeTexte.barriere!!.countDown()
+        attendre(texte(R.string.date_lue))
+        regle.onNodeWithText("À moi 2026-12-28.pdf").assertIsDisplayed()
+    }
+
+    @Test fun `envoyer sans attendre la fin de la lecture garde le nom affiche`() {
+        lecteurDeTexte.lignes = papierLisible
+        lecteurDeTexte.barriere = CountDownLatch(1)
+        ouvrir(surPhoto = true, io = Dispatchers.IO)
+        photographier()
+        attendre(texte(R.string.lecture_en_cours))
+        toucher(R.string.envoyer)
+        regle.waitForIdle()
+        assertTrue(faux.fichiers.keys.none { it.endsWith(".pdf") }) // il attend son texte
+        lecteurDeTexte.barriere!!.countDown()
+        attendre(texte(R.string.arrive, "2027-01-15", "Factures / 2027-01"))
+        assertEquals(listOf("Factures/2027-01/2027-01-15.pdf"), faux.fichiers.keys.filter { it.endsWith(".pdf") })
+    }
+
+    @Test fun `reprendre la photo relit le papier`() {
+        lecteurDeTexte.lignes = papierLisible
+        ouvrir(surPhoto = true)
+        photographier()
+        lecteurDeTexte.lignes = listOf("Garage Essai", "Merci de votre confiance, à bientôt")
+        toucher(R.string.photo_reprendre)
+        photographier()
+        regle.onNodeWithText("Garage Essai 2027-01-15.pdf").assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.date_absente)).assertIsDisplayed()
     }
 
     @Test fun `quitter une photo pas envoyee demande confirmation`() {

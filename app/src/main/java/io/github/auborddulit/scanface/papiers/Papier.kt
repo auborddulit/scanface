@@ -10,6 +10,15 @@ enum class Etat {
     EN_ATTENTE,
 }
 
+/** Où en est la lecture du titre et de la date d'un papier. */
+enum class Lecture {
+    /** Un papier d'une version qui ne lisait pas encore. */
+    AUCUNE,
+    A_FAIRE,
+    DATE_TROUVEE,
+    DATE_ABSENTE,
+}
+
 /**
  * Un papier à ranger. [dossier] : « Factures » ou « Maison/Travaux », depuis la racine du Nextcloud.
  * [bouton] : le bouton de « Ranger dans » choisi. [nomDOrigine] : le nom du PDF importé, pour le reconnaître.
@@ -32,7 +41,18 @@ data class Papier(
     val photo: Boolean = false,
     /** Faux si aucune page n'a été reconnue sur la photo, gardée entière. */
     val pageTrouvee: Boolean = true,
+    val lecture: Lecture = Lecture.AUCUNE,
+    /** Combien de fois la lecture a commencé : si elle fait fermer l'app, elle n'est pas retentée sans fin. */
+    val essaisDeLecture: Int = 0,
+    /** L'utilisateur a tapé le titre, ou la date : la lecture n'y touche plus. */
+    val titreTape: Boolean = false,
+    val dateTapee: Boolean = false,
 ) {
+    /** Le même papier, à lire de nouveau parce que son PDF change. Ce qui a été tapé reste. */
+    fun aRelire(aujourdhui: LocalDate) = copy(
+        titre = if (titreTape) titre else "", date = if (dateTapee) date else aujourdhui, lecture = Lecture.A_FAIRE, essaisDeLecture = 0,
+    )
+
     /** « Factures/2026-12 », selon la date du papier et non celle de l'envoi. « Factures » sans dossier du mois. */
     val dossierFinal: String get() = listOfNotNull(dossier.ifEmpty { null }, mois?.nom(date)).joinToString("/")
 

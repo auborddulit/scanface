@@ -44,7 +44,7 @@ Décidé le 01/01/2027 : **en couleurs si le papier en a, sinon en gris**, sans 
 Sur le téléphone, jamais ailleurs.
 
 - **Titre** : le texte le plus gros en haut de la page. Ce sera moins fiable sur un ticket de caisse.
-- **Date** : celle de la facture ou de l'achat.
+- **Date** : celle de la facture ou de l'achat. Si elle n'est pas trouvée, c'est celle du jour, signalée en orange jusqu'à ce qu'on y touche (maquettes `13` et `14`).
 - Tout se corrige avant l'envoi. Le PDF contient le texte reconnu, pour pouvoir chercher dedans.
 
 ## Les garanties

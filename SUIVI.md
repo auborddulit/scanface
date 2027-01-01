@@ -12,8 +12,8 @@
 - [x] **Pack Mister Trait** : l'icône y est depuis le 01/01/2027.
 - [x] **Étape 1** : connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit. Publiée (0.1.12). Son essai avec le vrai Nextcloud du propriétaire n'a pas été raconté en détail.
 - [ ] **Étape 2** : photo et recadrage. Codée le 01/01/2027, avec l'accord du propriétaire ; reste son essai sur le téléphone : l'appareil photo et le modèle n'ont jamais tourné sur un vrai téléphone.
-- **Ne pas commencer l'étape 3 sans l'accord du propriétaire.**
-- [ ] Étape 3 : lecture du titre et de la date, texte dans le PDF.
+- [ ] **Étape 3** : lecture du titre et de la date, texte dans le PDF. Codée le 01/01/2027, avec l'accord du propriétaire (il essaiera l'étape 2 plus tard) ; reste son essai sur le téléphone : Tesseract n'a jamais tourné sur un vrai téléphone.
+- **Ne pas commencer l'étape 4 sans l'accord du propriétaire.**
 - [ ] Étape 4 : garanties, tâche de rappel, accueil complet.
 
 ## Décisions
@@ -23,6 +23,8 @@
 - 01/01/2027 : maquettes de l'étape 1 validées (`docs/maquettes/4` à `6`), avec « Ajouter un bouton ». Le visage qu'on y voit est une ébauche.
 - 01/01/2027 : le dossier du mois se règle bouton par bouton (oui ou non, et quatre formes de nom). Maquettes validées : `docs/maquettes/7` et `8`.
 - 01/01/2027, étape 2 : rendu automatique (en couleurs si le papier en a, sinon en gris), sans réglage. Après « Envoyer », retour à l'accueil, avec un réglage pour revenir à la photo. Sans page trouvée, la photo est gardée entière. Maquettes validées : `docs/maquettes/9` à `12`.
+
+- 01/01/2027, étape 3 : lecture en français et en anglais seulement, langues livrées dans l'app. Une date non trouvée est celle du jour, avec un contour et un texte **orange** (abricot du kit) qui disparaissent dès qu'on touche à la date. Le guide du kit ne prévoit que le rouge : exception voulue par le propriétaire. « Envoyer » marche sans attendre la fin de la lecture. Maquettes validées : `docs/maquettes/13` et `14`.
 
 ### Prises par Claude pendant l'étape 1
 
@@ -42,10 +44,18 @@
 - La recherche et le redressement de la page reprennent le code de FairScan, tel quel, dans le module `page` (voir `page/README.md`). Le modèle est dans le dépôt : la fabrication ne télécharge rien de plus. Il est publié en GPL-3.0 ; les photos qui ont servi à l'entraîner sont en CC BY-NC-SA et ne sont pas dans l'app.
 - CameraX et LiteRT sont des bibliothèques libres écrites par Google, pas des services Google : elles tournent sur le téléphone, sans compte ni réseau.
 - L'APK ne vise que les processeurs 64 bits (`arm64-v8a`), pour rester léger.
-- Le PDF est écrit par l'app elle-même (`PdfUnePage`) : celui d'Android serait bien plus lourd. L'étape 3 devra y ajouter le texte.
+- Le PDF est écrit par l'app elle-même (`PdfUnePage`) : celui d'Android serait bien plus lourd.
 - Quitter « Vérifier » après une photo demande confirmation : c'est le seul exemplaire (règle 3).
 - Prendre une photo efface le message du papier d'avant : il cachait « Envoyer » sur l'écran suivant.
 - Un PDF partagé n'allume pas l'appareil photo.
+
+### Prises par Claude pendant l'étape 3
+
+- Tesseract (`tesseract4android`, comme FairScan) lit les images. Il n'existe que sur JitPack : ce dépôt ne sert que pour lui (`settings.gradle.kts`). Les langues sont les versions rapides de Tesseract (Apache 2.0), dans `app/src/main/assets/tessdata`.
+- PdfBox lit le texte qu'un PDF importé contient déjà ; un PDF importé n'est jamais modifié.
+- Le choix du titre et de la date (`page/.../Lecture.kt`) suit des règles simples, sans modèle : essayées sur 22 papiers inventés, dont 10 photographiés de biais et flous. Si le plus gros texte est seulement « Facture », le nom écrit en gros tout en haut le complète. Une échéance, une naissance ou une période n'est jamais prise pour la date.
+- Le texte s'ajoute au PDF après coup : la photo est d'abord mise à l'abri (règle 3). L'envoi attend la fin de la lecture, une minute au plus par essai. Une lecture qui ferme l'app est retentée une fois, puis abandonnée.
+- « Reprendre la photo » relit le papier, et garde ce qui a été tapé à la main.
 
 ## À signaler au kit
 
@@ -53,6 +63,7 @@ Aucun ticket n'est encore ouvert dans son dépôt.
 
 - `PanneauChoix` ne permet pas une explication sous chaque choix : l'app a son propre `ChoixForme`.
 - `ChampDeSaisie` ne permet pas d'afficher une date avec ses barres pendant la saisie : l'app a son propre `ChampDate`.
+- Aucun champ du kit n'a d'état « à vérifier » : l'orange de la date est dans `ChampDate`.
 - Le client HTTP de `kit-nextcloud` ne sait ni lister, ni créer un dossier, ni envoyer un fichier ; Magnum P.A. et Scanface ont chacune leur version.
 
 ## Questions en attente
