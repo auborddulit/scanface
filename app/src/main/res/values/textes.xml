@@ -18,6 +18,10 @@
     <string name="date">Date written on the paper</string>
     <string name="date_exemple">31/12/2026</string>
     <string name="date_aide">It also decides the month folder.</string>
+    <string name="lecture_en_cours">Reading the paper…</string>
+    <string name="titre_et_date_lus">Read from the paper. Correct them if needed.</string>
+    <string name="date_lue">Date read from the paper. Correct it if needed.</string>
+    <string name="date_absente">Date not found: this is today\'s. Correct it if needed.</string>
     <string name="date_erreur">This date doesn\'t exist. Type the day, the month, then the year: 31/12/2026.</string>
     <string name="date_a_finir">Finish the date to see where the file will go.</string>
     <string name="dans_ton_nextcloud">In your Nextcloud</string>

@@ -36,6 +36,11 @@ dependencies {
     implementation("org.opencv:opencv:4.12.0") // Apache 2.0
     // Fait tourner sur le téléphone le modèle qui trouve la page. Ni réseau, ni service Google (Apache 2.0).
     implementation("com.google.ai.edge.litert:litert:1.4.1")
+    // Lit le texte d'une image, sur le téléphone (Apache 2.0). Les langues sont dans assets/tessdata.
+    implementation("cz.adaptech.tesseract4android:tesseract4android-openmp:4.9.0")
+    // Lit le texte qu'un PDF importé contient déjà (Apache 2.0). Sans BouncyCastle, lourd, qui ne
+    // sert qu'aux PDF chiffrés avec un certificat.
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0") { exclude(group = "org.bouncycastle") }
     // L'appareil photo (Apache 2.0).
     implementation("androidx.camera:camera-camera2:1.6.2")
     implementation("androidx.camera:camera-lifecycle:1.6.2")

@@ -14,6 +14,10 @@
     <string name="date">Date écrite sur le papier</string>
     <string name="date_exemple">31/12/2026</string>
     <string name="date_aide">Elle décide aussi du dossier du mois.</string>
+    <string name="lecture_en_cours">Je lis le papier…</string>
+    <string name="titre_et_date_lus">Lus sur le papier. Corrige-les s\'il le faut.</string>
+    <string name="date_lue">Date lue sur le papier. Corrige-la s\'il le faut.</string>
+    <string name="date_absente">Date non trouvée\u00A0: c\'est celle d\'aujourd\'hui. Corrige-la s\'il le faut.</string>
     <string name="date_erreur">Cette date n\'existe pas. Tape le jour, le mois, puis l\'année\u00A0: 31/12/2026.</string>
     <string name="date_a_finir">Finis la date pour voir où ira le fichier.</string>
     <string name="dans_ton_nextcloud">Dans ton Nextcloud</string>

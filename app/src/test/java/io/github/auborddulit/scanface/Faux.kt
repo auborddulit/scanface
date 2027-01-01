@@ -12,11 +12,15 @@ import io.github.auborddulit.kit.nextcloud.Http
 import io.github.auborddulit.kit.nextcloud.Identifiants
 import io.github.auborddulit.kit.nextcloud.Reponse
 import io.github.auborddulit.scanface.nextcloud.Dav
+import io.github.auborddulit.scanface.page.Boite
+import io.github.auborddulit.scanface.page.Mot
+import io.github.auborddulit.scanface.page.PageLue
 import io.github.auborddulit.scanface.papiers.FichierRefuse
 import io.github.auborddulit.scanface.papiers.LecteurAndroid
 import io.github.auborddulit.scanface.papiers.LecteurPdf
 import io.github.auborddulit.scanface.papiers.Refus
 import io.github.auborddulit.scanface.photo.AppareilPhoto
+import io.github.auborddulit.scanface.photo.LecteurDeTexte
 import io.github.auborddulit.scanface.photo.Numeriseur
 import io.github.auborddulit.scanface.photo.Photo
 import io.github.auborddulit.scanface.photo.Scan
@@ -24,6 +28,8 @@ import io.github.auborddulit.scanface.photo.Viseur
 import java.io.File
 import java.net.URLEncoder
 import java.util.TreeMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -52,6 +58,11 @@ object LecteurDEssai : LecteurPdf {
 
     override fun vignette(pdf: File, largeur: Int): Bitmap =
         Bitmap.createBitmap(largeur, largeur * 4 / 3, Bitmap.Config.ARGB_8888).also { it.eraseColor(Color.WHITE) }
+
+    override fun image(pdf: File, points: Int): Bitmap? = vignette(pdf, 30)
+
+    /** « Texte:une ligne|une autre » dans le faux PDF : il contient déjà du texte. */
+    override fun texte(pdf: File): PageLue? = Regex("Texte:(.*)").find(pdf.readText())?.let { pageLue(it.groupValues[1].split('|')) }
 }
 
 /** Un appareil photo sans image : l'essai décide de ce qu'il voit, et de la photo qu'il rend. */
@@ -224,3 +235,30 @@ class FauxNextcloud : AutoCloseable {
             MockResponse(code = 207, body = """<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">${elements.joinToString("")}</d:multistatus>""")
     }
 }
+
+/** Lit ce que l'essai veut. */
+class LecteurDeTexteDEssai : LecteurDeTexte {
+    var lignes: List<String> = emptyList()
+    var panne: Throwable? = null
+    var lectures = 0
+
+    /** Retient la lecture jusqu'à ce que l'essai l'ouvre. */
+    var barriere: CountDownLatch? = null
+
+    override fun lire(image: Bitmap): PageLue {
+        lectures++
+        barriere?.await(10, TimeUnit.SECONDS)
+        panne?.let { throw it }
+        return pageLue(lignes)
+    }
+}
+
+/** Une page inventée : la première ligne est écrite deux fois plus gros que les autres. */
+fun pageLue(lignes: List<String>) = PageLue(
+    lignes.flatMapIndexed { i, ligne ->
+        val taille = if (i == 0) 2 else 1
+        val place = Boite(0, i * 80, ligne.length * 10 * taille, i * 80 + 20 * taille)
+        Regex("""\S+""").findAll(ligne).map { Mot(it.value, Boite(it.range.first * 10 * taille, place.haut, (it.range.last * 10 + 10) * taille, place.bas), place, 95f) }
+    },
+    1000, 1400,
+)

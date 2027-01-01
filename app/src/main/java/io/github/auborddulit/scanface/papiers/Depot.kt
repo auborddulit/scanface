@@ -63,6 +63,38 @@ class Depot(private val dossier: File) {
         _papiers.value = (_papiers.value.filterNot { it.id == papier.id } + papier).sortedBy { it.cree }
     }
 
+    /**
+     * Change la fiche du papier [id] telle qu'elle est à cet instant. Faux s'il n'existe plus. Sur un téléphone
+     * plein, le changement ne vaut que jusqu'à la fermeture de l'app.
+     */
+    @Synchronized
+    fun modifier(id: String, changer: (Papier) -> Papier): Boolean {
+        val nouveau = changer(papier(id) ?: return false)
+        try {
+            enregistrer(nouveau)
+        } catch (_: IOException) {
+            _papiers.value = _papiers.value.map { if (it.id == id) nouveau else it }
+        }
+        return true
+    }
+
+    /** Remplace le PDF du papier [id], d'un seul coup : l'ancien reste tant que le nouveau n'est pas écrit en entier. */
+    @Synchronized
+    @Throws(IOException::class)
+    fun remplacerPdf(id: String, octets: ByteArray) {
+        if (papier(id) == null) return
+        val copie = File(dossier, "$id$PROVISOIRE")
+        try {
+            FileOutputStream(copie).use { sortie ->
+                sortie.write(octets)
+                sortie.fd.sync()
+            }
+            if (!copie.renameTo(pdf(id))) throw IOException("Remplacement impossible")
+        } finally {
+            copie.delete()
+        }
+    }
+
     /** Le papier est arrivé, ou l'utilisateur n'en veut plus : il ne reste rien de lui sur le téléphone. */
     @Synchronized
     fun retirer(id: String) {
@@ -89,6 +121,7 @@ class Depot(private val dossier: File) {
             id, j.getString("titre"), LocalDate.parse(j.getString("date")), j.getString("dossier"), j.getString("bouton"),
             j.getString("nomDOrigine"), j.getInt("pages"), Etat.valueOf(j.getString("etat")), j.getLong("cree"), j.optBoolean("envoiIncertain"),
             DossierMois.lire(if (j.has("mois")) j.getString("mois") else null), j.optBoolean("photo"), j.optBoolean("pageTrouvee", true),
+            Lecture.valueOf(j.optString("lecture", Lecture.AUCUNE.name)), j.optInt("essaisDeLecture"), j.optBoolean("titreTape"), j.optBoolean("dateTapee"),
         )
     } catch (_: Exception) {
         null
@@ -96,7 +129,8 @@ class Depot(private val dossier: File) {
 
     private fun Papier.enJson() = JSONObject().put("titre", titre).put("date", date.toString()).put("dossier", dossier).put("bouton", bouton)
         .put("nomDOrigine", nomDOrigine).put("pages", pages).put("etat", etat.name).put("cree", cree).put("envoiIncertain", envoiIncertain).put("mois", mois.enCle())
-        .put("photo", photo).put("pageTrouvee", pageTrouvee).toString()
+        .put("photo", photo).put("pageTrouvee", pageTrouvee)
+        .put("lecture", lecture.name).put("essaisDeLecture", essaisDeLecture).put("titreTape", titreTape).put("dateTapee", dateTapee).toString()
 
     private companion object {
         const val PROVISOIRE = ".provisoire"

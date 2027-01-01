@@ -55,6 +55,26 @@ class EnvoiTest {
         assertEquals("EDF 2026-12-28.pdf", expediteur.arrivee.first().nom)
     }
 
+    @Test fun `une photo pas encore lue l'est avant de partir, un PDF importe n'attend pas`() = runBlocking {
+        val papier = ajouter("EDF")
+        depot.modifier(papier.id) { it.copy(photo = true, lecture = Lecture.A_FAIRE) }
+        val lus = mutableListOf<String>()
+        val expediteur = Expediteur(depot, Fichiers(Dav(faux.client())), { compte }, lire = { id ->
+            assertTrue(faux.recues.isEmpty())
+            lus += id
+            depot.remplacerPdf(id, pdfDEssai("avec son texte"))
+            depot.modifier(id) { it.copy(lecture = Lecture.DATE_ABSENTE) }
+        })
+        assertEquals(Bilan.TOUT_EST_PARTI, expediteur.envoyerTout())
+        assertEquals(listOf(papier.id), lus)
+        assertArrayEquals(pdfDEssai("avec son texte"), faux.fichiers["Factures/2026-12/EDF 2026-12-28.pdf"])
+        val importe = ajouter("Eau")
+        depot.modifier(importe.id) { it.copy(lecture = Lecture.A_FAIRE) }
+        assertEquals(Bilan.TOUT_EST_PARTI, expediteur.envoyerTout())
+        assertEquals(listOf(papier.id), lus)
+        assertArrayEquals(pdfDEssai("Eau"), faux.fichiers["Factures/2026-12/Eau 2026-12-28.pdf"])
+    }
+
     @Test fun `sans reseau, le papier reste, meme apres une fermeture, puis part`() = runBlocking {
         val papier = ajouter("EDF")
         faux.auLieuDeRanger = { MockResponse(code = 503) }

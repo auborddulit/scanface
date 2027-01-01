@@ -24,13 +24,17 @@ import io.github.auborddulit.scanface.papiers.Expediteur
 import io.github.auborddulit.scanface.papiers.FichierRefuse
 import io.github.auborddulit.scanface.papiers.LecteurAndroid
 import io.github.auborddulit.scanface.papiers.LecteurPdf
+import io.github.auborddulit.scanface.papiers.Lecture
+import io.github.auborddulit.scanface.papiers.Lectures
 import io.github.auborddulit.scanface.papiers.Papier
 import io.github.auborddulit.scanface.papiers.Refus
 import io.github.auborddulit.scanface.photo.AppareilCameraX
 import io.github.auborddulit.scanface.photo.AppareilPhoto
 import io.github.auborddulit.scanface.photo.Numeriseur
 import io.github.auborddulit.scanface.photo.NumeriseurAndroid
+import io.github.auborddulit.scanface.photo.LecteurDeTexte
 import io.github.auborddulit.scanface.photo.Photo
+import io.github.auborddulit.scanface.photo.Tesseract
 import java.io.File
 import java.io.IOException
 import java.time.LocalDate
@@ -53,17 +57,19 @@ class Atelier(
     coffre: Coffre = Coffre(contexte),
     http: Http = HttpJava("Scanface (Android)"),
     val fichiers: Fichiers = Fichiers(),
-    val lecteur: LecteurPdf = LecteurAndroid,
+    val lecteur: LecteurPdf = LecteurAndroid(contexte),
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val planifier: () -> Unit = { EnvoiDeFond.planifier(contexte) },
     val aujourdhui: () -> LocalDate = LocalDate::now,
     private val numeriseur: Numeriseur = NumeriseurAndroid(contexte),
     val appareil: AppareilPhoto = AppareilCameraX(numeriseur),
+    texte: LecteurDeTexte = Tesseract(contexte),
 ) {
     val reglages = Reglages(contexte)
     val depot = Depot(File(contexte.filesDir, "papiers"))
     val pilote = PiloteConnexion(coffre, http, portee, unSeulCompte = true, io = io)
-    val expediteur = Expediteur(depot, fichiers, { pilote.compte }, io)
+    private val lectures = Lectures(depot, lecteur, texte, aujourdhui, io)
+    val expediteur = Expediteur(depot, fichiers, { pilote.compte }, io, lectures::lire)
 
     private val refus = Channel<Refus>(Channel.CONFLATED)
 
@@ -79,6 +85,10 @@ class Atelier(
         private set
 
     init {
+        // Chaque papier qui arrive est lu ; et, à l'ouverture, celui qui ne l'avait pas été jusqu'au bout.
+        portee.launch {
+            depot.papiers.collect { papiers -> papiers.lastOrNull { it.lecture == Lecture.A_FAIRE }?.let { lectures.lire(it.id) } }
+        }
         // Connexion faite ou refaite : ce qui attendait peut partir.
         portee.launch {
             pilote.comptes.drop(1).collect {
@@ -92,9 +102,12 @@ class Atelier(
 
     /** Garde ce qui est tapé sur « Vérifier » pendant qu'on refait la photo. Un téléphone plein n'y change rien : le papier, lui, est déjà écrit. */
     fun retenir(papier: Papier) {
-        try {
-            depot.enregistrer(papier)
-        } catch (_: IOException) {
+        depot.modifier(papier.id) { garde ->
+            // La lecture a pu finir entre-temps : elle reste, sauf là où l'utilisateur a tapé.
+            papier.copy(
+                titre = if (papier.titreTape) papier.titre else garde.titre, date = if (papier.dateTapee) papier.date else garde.date,
+                lecture = garde.lecture, essaisDeLecture = garde.essaisDeLecture,
+            )
         }
     }
 
@@ -111,9 +124,11 @@ class Atelier(
     /** « Envoyer » : le papier est gardé tel que l'utilisateur l'a validé, puis part. Faux si le téléphone n'a pas pu l'écrire. */
     suspend fun ranger(papier: Papier): Boolean {
         // Corrigé sous un autre nom : ce qui a pu arriver sous l'ancien ne compte plus.
-        val memeNom = depot.papier(papier.id)?.let { it.dossierFinal == papier.dossierFinal && it.nomDuFichier == papier.nomDuFichier } == true
+        val garde = depot.papier(papier.id)
+        val memeNom = garde?.let { it.dossierFinal == papier.dossierFinal && it.nomDuFichier == papier.nomDuFichier } == true
+        val pret = papier.copy(etat = Etat.EN_ATTENTE, envoiIncertain = papier.envoiIncertain && memeNom, lecture = garde?.lecture ?: papier.lecture)
         try {
-            withContext(io) { depot.enregistrer(papier.copy(etat = Etat.EN_ATTENTE, envoiIncertain = papier.envoiIncertain && memeNom)) }
+            withContext(io) { depot.enregistrer(pret) }
         } catch (_: IOException) {
             return false
         }
@@ -133,7 +148,7 @@ class Atelier(
 
     /**
      * Copie le PDF choisi ou partagé, puis l'ouvre sur « Vérifier ». L'original n'est ni modifié ni effacé.
-     * [remplace] : le papier dont on change le PDF ; il garde son titre, sa date et son dossier.
+     * [remplace] : le papier dont on change le PDF ; il garde son dossier, et ce qui y a été tapé.
      */
     fun importer(adresse: Uri, remplace: Papier? = null) {
         portee.launch {
@@ -165,7 +180,7 @@ class Atelier(
                 withContext(io) {
                     val scan = numeriseur.scanner(photo)
                     depot.ajouter(scan.pdf.inputStream()) { _, id ->
-                        (remplace ?: nouveau(id, "", 1)).copy(id = id, nomDOrigine = "", pages = 1, photo = true, pageTrouvee = scan.pageTrouvee)
+                        (remplace?.aRelire(aujourdhui()) ?: nouveau(id, "", 1)).copy(id = id, nomDOrigine = "", pages = 1, photo = true, pageTrouvee = scan.pageTrouvee)
                     }
                 }
                 if (remplace != null) depot.retirer(remplace.id)
@@ -186,7 +201,7 @@ class Atelier(
     /** Un papier qui arrive, avec le dernier choix de « Ranger dans ». */
     private fun nouveau(id: String, nom: String, pages: Int): Papier {
         val choix = reglages.dernierChoix()
-        return Papier(id, "", aujourdhui(), choix.dossier, choix.id, nom, pages, Etat.A_VERIFIER, System.currentTimeMillis(), mois = choix.mois)
+        return Papier(id, "", aujourdhui(), choix.dossier, choix.id, nom, pages, Etat.A_VERIFIER, System.currentTimeMillis(), mois = choix.mois, lecture = Lecture.A_FAIRE)
     }
 
     private fun Throwable.telephonePlein() = generateSequence(this) { it.cause }.take(8).any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
@@ -200,7 +215,7 @@ class Atelier(
                 depot.ajouter(flux) { copie, id ->
                     val pages = lecteur.pages(copie)
                     val nom = nomDe(adresse)
-                    (remplace ?: nouveau(id, nom, pages)).copy(id = id, nomDOrigine = nom, pages = pages, photo = false, pageTrouvee = true)
+                    (remplace?.aRelire(aujourdhui()) ?: nouveau(id, nom, pages)).copy(id = id, nomDOrigine = nom, pages = pages, photo = false, pageTrouvee = true)
                 }
             }
         } catch (e: IOException) {

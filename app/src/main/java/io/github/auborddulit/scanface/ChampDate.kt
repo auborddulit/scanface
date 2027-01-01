@@ -37,17 +37,25 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import io.github.auborddulit.kit.Accent
 import io.github.auborddulit.kit.Kit
 import io.github.auborddulit.scanface.papiers.DateTapee
 
 /**
  * Le champ de la date : on ne tape que des chiffres, les barres s'ajoutent toutes seules (« 12/01/2027 »).
  * En touchant le champ, toute la date est choisie : taper la remplace.
+ * [alerte] : à vérifier, sans que ce soit une erreur ; en orange. [onToucher] : le champ est touché.
  * Même allure que `ChampDeSaisie` du kit, qui ne sait pas encore ajouter des signes à l'affichage.
  */
 @Composable
-fun ChampDate(chiffres: String, onChange: (String) -> Unit, titre: String, exemple: String, erreur: String?, modifier: Modifier = Modifier) {
+fun ChampDate(
+    chiffres: String, onChange: (String) -> Unit, titre: String, exemple: String, erreur: String?, modifier: Modifier = Modifier,
+    alerte: String? = null, onToucher: () -> Unit = {},
+) {
     val c = Kit.couleurs
+    val orange = Kit.teintes(Accent.ABRICOT).accent
+    val signal = erreur ?: alerte
+    val couleurSignal = if (erreur != null) c.erreur else orange
     val forme = RoundedCornerShape(16.dp)
     var champ by remember { mutableStateOf(TextFieldValue(chiffres)) }
     if (champ.text != chiffres) champ = TextFieldValue(chiffres, TextRange(chiffres.length))
@@ -73,14 +81,17 @@ fun ChampDate(chiffres: String, onChange: (String) -> Unit, titre: String, exemp
             cursorBrush = SolidColor(c.accent),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             visualTransformation = Barres,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { actif = it.isFocused }.semantics {
+            modifier = Modifier.fillMaxWidth().onFocusChanged {
+                if (it.isFocused && !actif) onToucher()
+                actif = it.isFocused
+            }.semantics {
                 contentDescription = titre
                 if (erreur != null) error(erreur)
             },
             decorationBox = { interieur ->
                 Box(
                     Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(forme).background(c.carte)
-                        .then(if (erreur != null) Modifier.border(1.5.dp, c.erreur, forme) else Modifier)
+                        .then(if (signal != null) Modifier.border(1.5.dp, couleurSignal, forme) else Modifier)
                         .padding(horizontal = 16.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -89,9 +100,9 @@ fun ChampDate(chiffres: String, onChange: (String) -> Unit, titre: String, exemp
                 }
             },
         )
-        if (erreur != null) {
+        if (signal != null) {
             Text(
-                erreur, style = MaterialTheme.typography.labelMedium, color = c.erreur,
+                signal, style = MaterialTheme.typography.labelMedium, color = couleurSignal,
                 modifier = Modifier.padding(start = 10.dp, top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
         }

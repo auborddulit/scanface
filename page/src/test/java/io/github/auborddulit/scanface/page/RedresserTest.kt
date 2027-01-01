@@ -3,6 +3,7 @@ package io.github.auborddulit.scanface.page
 import java.io.File
 import org.fairscan.imageprocessing.ImageSize
 import org.fairscan.imageprocessing.decodeJpegOrPng
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -112,6 +113,25 @@ class RedresserTest {
             assertEquals(5, places.size)
             places.forEachIndexed { i, place -> assertTrue(texte.startsWith("${i + 1} 0 obj\n", place)) }
         }
+    }
+
+    @Test fun `le texte s'ajoute au PDF sans toucher a l'image`() {
+        val page = Redresser.page(photo(noir), masque(), 0)
+        val sans = PdfUnePage.ecrire(page)
+        val place = Boite(100, 50, 300, 90)
+        val lue = PageLue(listOf(Mot("Élec€", Boite(100, 50, 200, 90), place, 95f), Mot("🙂)", Boite(210, 50, 300, 90), place, 95f)), page.largeur, page.hauteur)
+        val avec = PdfUnePage.avecTexte(sans, lue)!!
+        System.getenv("DOSSIER_PDF")?.let { File(it, "scanface-essai-texte.pdf").writeBytes(avec) }
+        val texte = avec.toString(Charsets.ISO_8859_1)
+        assertTrue(page.jpeg.toString(Charsets.ISO_8859_1) in texte)
+        val places = Regex("(\\d{10}) 00000 n ").findAll(texte, Regex("startxref\n(\\d+)\n%%EOF").find(texte)!!.groupValues[1].toInt()).map { it.groupValues[1].toInt() }.toList()
+        assertEquals(12, places.size)
+        places.forEachIndexed { i, debut -> assertTrue(texte.startsWith("${i + 1} 0 obj\n", debut)) }
+        // Une deuxième fois, un PDF venu d'ailleurs, ou abîmé : on n'y touche pas.
+        assertNull(PdfUnePage.avecTexte(avec, lue))
+        assertNull(PdfUnePage.avecTexte("%PDF-1.4\nautre chose".toByteArray(), lue))
+        assertNull(PdfUnePage.avecTexte(sans.copyOf(sans.size / 2), lue))
+        assertArrayEquals(sans, PdfUnePage.avecTexte(sans, PageLue(emptyList(), 10, 10)))
     }
 
     @Test fun `la page tient dans une feuille A4`() {
