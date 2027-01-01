@@ -3,6 +3,8 @@ package io.github.auborddulit.scanface
 import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import io.github.auborddulit.scanface.papiers.DossierMois
+import io.github.auborddulit.scanface.papiers.FormeMois
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,5 +49,21 @@ class ReglagesTest {
         assertEquals(attendus, lus(Reglages(app)))
         Reglages(app).retenirChoix(Bouton.FACTURES, "Maison")
         assertEquals(attendus, lus(Reglages(app)))
+    }
+
+    @Test fun `le dossier du mois est propre a chaque bouton, et garde la langue de ses mois`() {
+        enFrancais()
+        val fevrier = java.time.LocalDate.of(2027, 2, 1)
+        Reglages(app).apply {
+            changerMois(Bouton.FACTURES, DossierMois(FormeMois.NOM_ANNEE, langueDesMois()))
+            changerMois(Bouton.GARANTIES, null)
+            changerMois(Bouton.AUTRE, null)
+        }
+        RuntimeEnvironment.setQualifiers("+en")
+        val relus = Reglages(app)
+        assertEquals(listOf("février 2027", null), relus.boutons.map { it.mois?.nom(fevrier) })
+        assertEquals(null, relus.autreMois)
+        relus.changerDossier(Bouton.GARANTIES, "Maison")
+        assertEquals(listOf("février 2027", null), Reglages(app).boutons.map { it.mois?.nom(fevrier) })
     }
 }

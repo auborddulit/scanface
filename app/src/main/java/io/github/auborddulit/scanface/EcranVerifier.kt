@@ -56,7 +56,9 @@ import io.github.auborddulit.kit.Kit
 import io.github.auborddulit.kit.RangeeFiltres
 import io.github.auborddulit.kit.TitreSection
 import io.github.auborddulit.scanface.papiers.DateTapee
+import io.github.auborddulit.scanface.papiers.DossierMois
 import io.github.auborddulit.scanface.papiers.Papier
+import io.github.auborddulit.scanface.papiers.enCle
 
 /**
  * L'écran « Vérifier » : où ranger, le titre, la date, et l'adresse exacte du futur fichier.
@@ -73,11 +75,12 @@ fun EcranVerifier(
     var chiffres by rememberSaveable { mutableStateOf(DateTapee.ecrire(papier.date)) }
     var bouton by rememberSaveable { mutableStateOf(papier.bouton.ifEmpty { atelier.reglages.dernierChoix().id }) }
     var dossier by rememberSaveable { mutableStateOf(papier.dossier.ifEmpty { atelier.reglages.dernierChoix().dossier }) }
+    var mois by rememberSaveable { mutableStateOf((if (papier.dossier.isEmpty()) atelier.reglages.dernierChoix().mois else papier.mois).enCle()) }
     var choixDossier by rememberSaveable { mutableStateOf(false) }
 
     // Sans date, c'est celle du jour (cahier des charges).
     val date = if (chiffres.isEmpty()) atelier.aujourdhui() else DateTapee.lire(chiffres, atelier.aujourdhui())
-    val resultat = papier.copy(titre = titre.trim(), date = date ?: papier.date, bouton = bouton, dossier = dossier)
+    val resultat = papier.copy(titre = titre.trim(), date = date ?: papier.date, bouton = bouton, dossier = dossier, mois = DossierMois.lire(mois))
 
     BackHandler(onBack = onRetour)
     Column(Modifier.fillMaxSize()) {
@@ -92,7 +95,7 @@ fun EcranVerifier(
                 onChoix = { id ->
                     val choisi = atelier.reglages.boutons.firstOrNull { it.id == id }
                     if (choisi == null) choixDossier = true
-                    else { bouton = id; dossier = choisi.dossier }
+                    else { bouton = id; dossier = choisi.dossier; mois = choisi.mois.enCle() }
                 },
             )
             Spacer(Modifier.height(16.dp))
@@ -105,7 +108,8 @@ fun EcranVerifier(
                 chiffres, { chiffres = it }, stringResource(R.string.date), stringResource(R.string.date_exemple),
                 erreur = if (date == null && chiffres.length == DateTapee.CHIFFRES) stringResource(R.string.date_erreur) else null, bords,
             )
-            Aide(stringResource(R.string.date_aide), bords.padding(start = 10.dp, top = 8.dp, bottom = 24.dp))
+            if (resultat.mois != null) Aide(stringResource(R.string.date_aide), bords.padding(start = 10.dp, top = 8.dp))
+            Spacer(Modifier.height(24.dp))
         }
         Column(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 16.dp)) {
             Column(Modifier.padding(start = 10.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -122,7 +126,7 @@ fun EcranVerifier(
     }
 
     if (choixDossier) {
-        ChoixDossier(atelier, onChoix = { bouton = Bouton.AUTRE; dossier = it }, onFermer = { choixDossier = false })
+        ChoixDossier(atelier, onChoix = { bouton = Bouton.AUTRE; dossier = it; mois = atelier.reglages.autreMois.enCle() }, onFermer = { choixDossier = false })
     }
 }
 

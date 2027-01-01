@@ -9,7 +9,7 @@ Un papier, une photo, et il est rangé dans ton Nextcloud.
 ## Ce qu'elle fait
 
 - Range un PDF dans ton Nextcloud : choisis-le dans l'app, ou partage-le vers Scanface depuis tes mails, FairScan ou une autre app.
-- Tu tapes le titre et la date ; il arrive dans `Factures/2027-01/Facture EDF 2027-01-12.pdf`. Les dossiers du mois se créent tout seuls.
+- Tu tapes le titre et la date ; il arrive dans `Factures/2027-01/Facture EDF 2027-01-12.pdf`. Les dossiers du mois se créent tout seuls ; tu peux t'en passer, ou changer la forme de leur nom.
 - N'écrase jamais un fichier : si le nom est déjà pris, le nouveau prend un numéro.
 - Sans réseau, le PDF attend sur le téléphone, puis part tout seul. Une fois arrivé, aucune copie ne reste sur le téléphone.
 

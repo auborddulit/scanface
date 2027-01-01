@@ -10,7 +10,7 @@
 - [x] **Empreinte de la clé** : notée dans `fabrication.yml`. Une version signée avec une autre clé n'est pas publiée.
 - [x] **Couleur de l'icône** (#FFFF66, jaune citron) : ajoutée au kit.
 - [x] **Pack Mister Trait** : l'icône y est depuis le 01/01/2027.
-- [ ] **Étape 1** : connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit. Publiée (0.1.6) ; reste l'essai sur le téléphone, avec un vrai Nextcloud.
+- [ ] **Étape 1** : connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit. Publiée ; le propriétaire l'essaie sur son téléphone, avec son vrai Nextcloud.
 - **Ne pas commencer l'étape 2 sans l'accord du propriétaire.**
 - [ ] Étape 2 : photo et recadrage.
 - [ ] Étape 3 : lecture du titre et de la date, texte dans le PDF.
@@ -21,6 +21,7 @@
 - 01/01/2027 : le propriétaire a validé les maquettes et le cahier des charges (`docs/`). Le nom vient de la conversation avec lui.
 - 01/01/2027 : icône « mauvaise humeur », fond jaune citron et signature « Dis bonjour à mon petit scan ! » choisis par le propriétaire.
 - 01/01/2027 : maquettes de l'étape 1 validées (`docs/maquettes/4` à `6`), avec « Ajouter un bouton ». Le visage qu'on y voit est une ébauche.
+- 01/01/2027 : le dossier du mois se règle bouton par bouton (oui ou non, et quatre formes de nom). Maquettes validées : `docs/maquettes/7` et `8`.
 
 ### Prises par Claude pendant l'étape 1
 
@@ -33,14 +34,16 @@
 - OkHttp pour ranger les fichiers, WorkManager pour l'envoi dès que le réseau revient (Apache 2.0 tous les deux).
 - Les garanties se rangent sans durée jusqu'à l'étape 4.
 - Le nom et le dossier de départ de « Factures » et « Garanties » suivent la langue de l'app, tant que le dossier n'a été ni choisi ni utilisé.
+- La langue des noms de mois est gardée avec le choix : « 2027-02 février » ne devient pas « February » si la langue de l'app change. Un papier déjà en attente garde le dossier qu'il avait.
 
 ## À signaler au kit
 
 Aucun ticket n'est encore ouvert dans son dépôt.
 
+- `PanneauChoix` ne permet pas une explication sous chaque choix : l'app a son propre `ChoixForme`.
 - `ChampDeSaisie` ne permet pas d'afficher une date avec ses barres pendant la saisie : l'app a son propre `ChampDate`.
 - Le client HTTP de `kit-nextcloud` ne sait ni lister, ni créer un dossier, ni envoyer un fichier ; Magnum P.A. et Scanface ont chacune leur version.
 
 ## Questions en attente
 
-- **Dossier du mois** : le propriétaire veut pouvoir l'enlever, bouton par bouton, et choisir la forme de son nom (2027-01, 01-2027…). Maquettes à valider avant le code.
+- Aucune.

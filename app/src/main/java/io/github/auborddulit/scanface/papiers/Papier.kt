@@ -2,7 +2,6 @@ package io.github.auborddulit.scanface.papiers
 
 import java.time.DateTimeException
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /** Où en est un papier gardé sur le téléphone. Une fois arrivé dans le Nextcloud, il n'y est plus du tout. */
 enum class Etat {
@@ -27,12 +26,11 @@ data class Papier(
     val cree: Long,
     /** Un envoi a commencé sans que le téléphone sache s'il est arrivé : la liaison a coupé, ou l'app s'est fermée. */
     val envoiIncertain: Boolean = false,
+    /** La forme de son dossier du mois. Null : il va directement dans [dossier]. */
+    val mois: DossierMois? = DossierMois.DEFAUT,
 ) {
-    /** Le dossier du mois du papier, et non du mois de l'envoi : « 2026-12 ». */
-    val mois: String get() = MOIS.format(date)
-
-    /** « Factures/2026-12 ». */
-    val dossierFinal: String get() = if (dossier.isEmpty()) mois else "$dossier/$mois"
+    /** « Factures/2026-12 », selon la date du papier et non celle de l'envoi. « Factures » sans dossier du mois. */
+    val dossierFinal: String get() = listOfNotNull(dossier.ifEmpty { null }, mois?.nom(date)).joinToString("/")
 
     /** « Facture EDF 2026-12-28.pdf », ou « 2026-12-28.pdf » sans titre. */
     val nomDuFichier: String get() = (titreNet(titre) + " " + date).trim() + ".pdf"
@@ -44,7 +42,6 @@ data class Papier(
     override fun toString() = "Papier(…)"
 
     companion object {
-        private val MOIS = DateTimeFormatter.ofPattern("uuuu-MM")
         private val INTERDITS = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
         private val BLANCS = Regex("""\s+""")
         private const val LONGUEUR = 80
