@@ -1,0 +1,160 @@
+package io.github.auborddulit.scanface
+
+import android.content.ContentResolver
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.OpenableColumns
+import android.system.ErrnoException
+import android.system.OsConstants
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.auborddulit.kit.nextcloud.Coffre
+import io.github.auborddulit.kit.nextcloud.Http
+import io.github.auborddulit.kit.nextcloud.HttpJava
+import io.github.auborddulit.kit.nextcloud.PiloteConnexion
+import io.github.auborddulit.scanface.nextcloud.Fichiers
+import io.github.auborddulit.scanface.nextcloud.Panne
+import io.github.auborddulit.scanface.nextcloud.Resultat
+import io.github.auborddulit.scanface.papiers.Depot
+import io.github.auborddulit.scanface.papiers.EnvoiDeFond
+import io.github.auborddulit.scanface.papiers.Etat
+import io.github.auborddulit.scanface.papiers.Expediteur
+import io.github.auborddulit.scanface.papiers.FichierRefuse
+import io.github.auborddulit.scanface.papiers.LecteurAndroid
+import io.github.auborddulit.scanface.papiers.LecteurPdf
+import io.github.auborddulit.scanface.papiers.Papier
+import io.github.auborddulit.scanface.papiers.Refus
+import java.io.File
+import java.io.IOException
+import java.time.LocalDate
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Assemble les morceaux de l'app. Les essais y mettent un faux serveur, un faux coffre et un faux lecteur de PDF. */
+class Atelier(
+    private val contexte: Context,
+    val portee: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    coffre: Coffre = Coffre(contexte),
+    http: Http = HttpJava("Scanface (Android)"),
+    val fichiers: Fichiers = Fichiers(),
+    val lecteur: LecteurPdf = LecteurAndroid,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val planifier: () -> Unit = { EnvoiDeFond.planifier(contexte) },
+    val aujourdhui: () -> LocalDate = LocalDate::now,
+) {
+    val reglages = Reglages(contexte)
+    val depot = Depot(File(contexte.filesDir, "papiers"))
+    val pilote = PiloteConnexion(coffre, http, portee, unSeulCompte = true, io = io)
+    val expediteur = Expediteur(depot, fichiers, { pilote.compte }, io)
+
+    private val refus = Channel<Refus>(Channel.CONFLATED)
+
+    /** Pourquoi le dernier fichier reçu a été refusé, à annoncer une fois. */
+    val importRefuse: Flow<Refus> = refus.receiveAsFlow()
+
+    /** Un PDF est en train d'être copié : depuis un autre serveur, cela peut prendre un moment. */
+    var importEnCours by mutableStateOf(false)
+        private set
+
+    init {
+        // Connexion faite ou refaite : ce qui attendait peut partir.
+        portee.launch {
+            pilote.comptes.drop(1).collect {
+                if (it.isNotEmpty()) {
+                    expediteur.connexionRefaite()
+                    envoyer()
+                }
+            }
+        }
+    }
+
+    /**
+     * Lance l'envoi de ce qui attend. Android en est chargé d'abord, au cas où l'app serait fermée en
+     * route ; puis l'app s'y met elle-même, tout de suite.
+     */
+    fun envoyer() {
+        if (depot.papiers.value.none { it.etat == Etat.EN_ATTENTE }) return
+        planifier()
+        portee.launch { expediteur.envoyerTout() }
+    }
+
+    /** « Envoyer » : le papier est gardé tel que l'utilisateur l'a validé, puis part. Faux si le téléphone n'a pas pu l'écrire. */
+    suspend fun ranger(papier: Papier): Boolean {
+        try {
+            withContext(io) { depot.enregistrer(papier.copy(etat = Etat.EN_ATTENTE)) }
+        } catch (_: IOException) {
+            return false
+        }
+        reglages.retenirChoix(papier.bouton, papier.dossier)
+        expediteur.remettre()
+        envoyer()
+        return true
+    }
+
+    /** Les dossiers que contient [dossier] sur le Nextcloud. */
+    suspend fun dossiers(dossier: String): Resultat<List<String>> = withContext(io) {
+        pilote.compte?.let { fichiers.dossiers(it, dossier) } ?: Resultat.Rate(Panne.IDENTIFIANTS_REFUSES)
+    }
+
+    /** La première page d'un papier, en image. */
+    suspend fun vignette(id: String, largeur: Int): Bitmap? = withContext(io) { lecteur.vignette(depot.pdf(id), largeur) }
+
+    /**
+     * Copie le PDF choisi ou partagé, puis l'ouvre sur « Vérifier ». L'original n'est ni modifié ni effacé.
+     * [remplace] : le papier dont on change le PDF ; il garde son titre, sa date et son dossier.
+     */
+    fun importer(adresse: Uri, remplace: Papier? = null) {
+        portee.launch {
+            importEnCours = true
+            try {
+                withContext(io) { copier(adresse, remplace) }
+                if (remplace != null) depot.retirer(remplace.id)
+            } catch (e: FichierRefuse) {
+                refus.trySend(e.refus)
+            } finally {
+                importEnCours = false
+            }
+        }
+    }
+
+    private fun copier(adresse: Uri, remplace: Papier?): Papier {
+        // Seulement ce qu'une autre app prête : jamais un chemin de fichier, qui pourrait viser les fichiers de Scanface.
+        if (adresse.scheme != ContentResolver.SCHEME_CONTENT) throw FichierRefuse(Refus.ILLISIBLE)
+        try {
+            val source = contexte.contentResolver.openInputStream(adresse) ?: throw FichierRefuse(Refus.ILLISIBLE)
+            return source.use { flux ->
+                depot.ajouter(flux) { copie, id ->
+                    val pages = lecteur.pages(copie)
+                    val nom = nomDe(adresse)
+                    remplace?.copy(id = id, nomDOrigine = nom, pages = pages) ?: run {
+                        val choix = reglages.dernierChoix()
+                        Papier(id, "", aujourdhui(), choix.dossier, choix.id, nom, pages, Etat.A_VERIFIER, System.currentTimeMillis())
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            val plein = generateSequence<Throwable>(e) { it.cause }.take(8).any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
+            throw FichierRefuse(if (plein) Refus.PLUS_DE_PLACE else Refus.ILLISIBLE)
+        } catch (_: SecurityException) {
+            throw FichierRefuse(Refus.ILLISIBLE)
+        }
+    }
+
+    private fun nomDe(adresse: Uri): String = try {
+        contexte.contentResolver.query(adresse, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    } catch (_: Exception) {
+        null // Une app qui ne sait pas dire le nom du fichier ne doit pas empêcher de le ranger.
+    }.orEmpty()
+}

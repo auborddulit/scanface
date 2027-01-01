@@ -3,19 +3,35 @@ package io.github.auborddulit.scanface
 import android.Manifest
 import android.app.Application
 import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import io.github.auborddulit.kit.Accent
 import io.github.auborddulit.kit.Journal
 import io.github.auborddulit.kit.KitTheme
 import io.github.auborddulit.kit.ModeTheme
+import io.github.auborddulit.kit.nextcloud.Coffre
+import io.github.auborddulit.scanface.nextcloud.Dav
+import io.github.auborddulit.scanface.nextcloud.Fichiers
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import mockwebserver3.MockResponse
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -26,14 +42,18 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 
-/** L'app essayée comme sur un téléphone : on appuie, et on regarde ce qui s'affiche. */
+/** L'app essayée comme sur un téléphone, face à un faux Nextcloud : on appuie, et on regarde ce qui s'affiche. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(application = Application::class, qualifiers = "fr-w412dp-h915dp-xhdpi")
 class AppliTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val faux = FauxNextcloud()
+    private var planifies = 0
 
     @get:Rule(order = 0)
     val activite = object : TestWatcher() {
@@ -45,12 +65,183 @@ class AppliTest {
     @get:Rule(order = 1)
     val regle = createComposeRule()
 
+    @After fun fermer() = faux.close()
+
+    private fun ouvrir(connecte: Boolean = true): Atelier {
+        val coffre = Coffre(RangementDEssai(), ChiffreDEssai())
+        if (connecte) coffre.garderCompte(faux.compte)
+        val atelier = Atelier(
+            app, coffre = coffre, http = faux.http(), fichiers = Fichiers(Dav(faux.client())), lecteur = LecteurDEssai,
+            io = Dispatchers.Unconfined, planifier = { planifies++ }, aujourdhui = { LocalDate.of(2027, 1, 15) },
+        )
+        regle.setContent { KitTheme(atelier.reglages.theme, atelier.reglages.accent) { Appli(atelier) } }
+        return atelier
+    }
+
+    private fun texte(id: Int, vararg mots: Any) = app.getString(id, *mots)
+
+    private fun Atelier.recevoir(octets: ByteArray = pdfDEssai(pages = 3)) {
+        val adresse = Uri.parse("content://mail.exemple/piece/1")
+        shadowOf(app.contentResolver).registerInputStream(adresse, octets.inputStream())
+        regle.runOnIdle { importer(adresse) }
+        regle.waitForIdle()
+    }
+
+    private fun taper(titre: String, date: String? = null) {
+        regle.onNodeWithContentDescription(texte(R.string.titre)).performTextInput(titre)
+        if (date != null) regle.onNodeWithContentDescription(texte(R.string.date)).performTextReplacement(date)
+    }
+
+    @Test fun `un PDF partage est range au bon endroit, sous le bon nom`() {
+        val atelier = ouvrir()
+        atelier.recevoir()
+        regle.onNodeWithText("3 pages").assertIsDisplayed()
+        taper("Facture EDF", "28122026")
+        regle.onNodeWithText("Factures / 2026-12 /").assertIsDisplayed()
+        regle.onNodeWithText("Facture EDF 2026-12-28.pdf").assertIsDisplayed()
+        assertTrue(faux.recues.isEmpty()) // rien ne part avant « Envoyer »
+        regle.onNodeWithText(texte(R.string.envoyer)).performClick()
+        regle.onNodeWithText(texte(R.string.arrive, "Facture EDF", "Factures / 2026-12")).assertIsDisplayed()
+        assertArrayEquals(pdfDEssai(pages = 3), faux.fichiers["Factures/2026-12/Facture EDF 2026-12-28.pdf"])
+        assertTrue(atelier.depot.papiers.value.isEmpty())
+        assertEquals(1, planifies)
+    }
+
+    @Test fun `une date impossible bloque l'envoi, une date vide vaut aujourd'hui`() {
+        ouvrir().recevoir()
+        taper("EDF", "31022027")
+        regle.onNodeWithText(texte(R.string.date_erreur)).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.envoyer)).assertIsNotEnabled()
+        taper("", "")
+        regle.onNodeWithText("EDF 2027-01-15.pdf").assertIsDisplayed()
+    }
+
+    @Test fun `un nom deja pris est annonce`() {
+        faux.deposer("Factures/2027-01/EDF 2027-01-15.pdf")
+        ouvrir().recevoir()
+        taper("EDF")
+        regle.onNodeWithText(texte(R.string.envoyer)).performClick()
+        regle.onNodeWithText(texte(R.string.arrive_renomme, "EDF 2027-01-15 (2).pdf")).assertIsDisplayed()
+    }
+
+    @Test fun `Autre ouvre les dossiers du Nextcloud, et le choix reste coche`() {
+        faux.deposer("Maison/Travaux/")
+        val atelier = ouvrir()
+        atelier.recevoir()
+        regle.onNodeWithText(texte(R.string.autre)).performClick()
+        regle.onNodeWithText("Maison").performClick()
+        regle.onNodeWithText("Travaux").performClick()
+        regle.onNodeWithText(texte(R.string.ranger_ici, "Travaux")).performClick()
+        regle.onNodeWithText("Maison / Travaux / 2027-01 /").assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.envoyer)).performClick()
+        regle.waitForIdle()
+        assertTrue("Maison/Travaux/2027-01/2027-01-15.pdf" in faux.fichiers)
+        atelier.recevoir()
+        regle.onNodeWithText("Maison / Travaux / 2027-01 /").assertIsDisplayed()
+    }
+
+    @Test fun `sans reseau, le papier attend, se corrige, puis part`() {
+        faux.auLieuDeRanger = { MockResponse(code = 503) }
+        val atelier = ouvrir()
+        atelier.recevoir()
+        taper("EDF")
+        regle.onNodeWithText(texte(R.string.envoyer)).performClick()
+        regle.onNodeWithText(texte(R.string.en_attente)).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.ligne_attente, "Factures / 2027-01", texte(R.string.raison_serveur))).assertIsDisplayed()
+
+        regle.onNodeWithText("EDF").performClick()
+        regle.onNodeWithText(texte(R.string.corriger)).performClick()
+        regle.onNodeWithContentDescription(texte(R.string.titre)).performTextReplacement("Eau")
+        faux.auLieuDeRanger = null
+        regle.onNodeWithText(texte(R.string.envoyer)).performClick()
+        regle.onNodeWithText(texte(R.string.vide_titre)).assertIsDisplayed()
+        assertEquals(listOf("Factures/2027-01/Eau 2027-01-15.pdf"), faux.fichiers.keys.filter { it.endsWith(".pdf") })
+    }
+
+    @Test fun `quitter une correction ne perd pas le papier, le supprimer demande confirmation`() {
+        faux.auLieuDeRanger = { MockResponse(code = 503) }
+        val atelier = ouvrir()
+        atelier.recevoir()
+        taper("EDF")
+        regle.onNodeWithText(texte(R.string.envoyer)).performClick()
+        regle.onNodeWithText("EDF").performClick()
+        regle.onNodeWithText(texte(R.string.corriger)).performClick()
+        regle.onNodeWithContentDescription("Retour").performClick()
+        regle.onNodeWithText("EDF").performClick()
+        regle.onNodeWithText(texte(R.string.supprimer)).performClick()
+        regle.onNodeWithText(texte(R.string.supprimer_titre)).assertIsDisplayed()
+        assertEquals(1, atelier.depot.papiers.value.size)
+        regle.onNode(hasText(texte(R.string.supprimer)) and hasClickAction()).performClick()
+        regle.onNodeWithText(texte(R.string.vide_titre)).assertIsDisplayed()
+        assertTrue(atelier.depot.papiers.value.isEmpty())
+    }
+
+    @Test fun `un serveur qui refuse propose de se reconnecter`() {
+        faux.accepteLeMotDePasse = false
+        ouvrir().recevoir()
+        taper("EDF")
+        regle.onNodeWithText(texte(R.string.envoyer)).performClick()
+        regle.onNodeWithText("Ton serveur refuse la connexion").assertIsDisplayed()
+        regle.onNodeWithText("EDF").assertIsDisplayed()
+    }
+
+    @Test fun `un fichier qui ne convient pas est refuse avec un message clair`() {
+        val atelier = ouvrir()
+        for ((octets, message) in listOf(
+            "une photo".toByteArray() to R.string.refus_pas_pdf,
+            pdfDEssai("/Encrypt") to R.string.refus_protege,
+            pdfDEssai(pages = 0) to R.string.refus_abime,
+        )) {
+            atelier.recevoir(octets)
+            regle.onNodeWithText(texte(message)).assertIsDisplayed()
+        }
+        regle.runOnIdle { atelier.importer(Uri.parse("file://" + app.filesDir + "/secret.pdf")) }
+        regle.onNodeWithText(texte(R.string.refus_illisible)).assertIsDisplayed()
+        assertTrue(atelier.depot.papiers.value.isEmpty())
+    }
+
+    @Test fun `sans compte, le PDF partage attend la connexion`() {
+        val atelier = ouvrir(connecte = false)
+        regle.onNodeWithText(texte(R.string.connexion_phrase)).assertIsDisplayed()
+        atelier.recevoir()
+        regle.onNodeWithText(texte(R.string.connexion_phrase_papier)).assertIsDisplayed()
+        assertEquals(1, atelier.depot.papiers.value.size)
+    }
+
+    @Test fun `on ajoute et on retire un bouton de Ranger dans`() {
+        faux.deposer("Maison/Travaux/")
+        val atelier = ouvrir()
+        regle.onNodeWithContentDescription("Réglages").performClick()
+        regle.onNodeWithText(texte(R.string.ajouter_bouton)).performClick()
+        regle.onNodeWithText("Maison").performClick()
+        regle.onNodeWithText(texte(R.string.ranger_ici, "Maison")).performClick()
+        regle.onNodeWithText("Fichiers / Maison").assertIsDisplayed()
+        assertEquals(listOf("Factures", "Garanties", "Maison"), Reglages(app).boutons.map { it.dossier })
+        regle.onNodeWithText("Maison").performClick()
+        regle.onNodeWithText(texte(R.string.retirer_bouton)).performClick()
+        regle.waitForIdle()
+        assertEquals(2, atelier.reglages.boutons.size)
+        assertTrue("Maison/Travaux/" in faux.fichiers)
+    }
+
+    @Test fun `se deconnecter garde les papiers en attente`() {
+        faux.auLieuDeRanger = { MockResponse(code = 503) }
+        val atelier = ouvrir()
+        atelier.recevoir()
+        regle.onNodeWithText(texte(R.string.envoyer)).performClick()
+        regle.onNodeWithContentDescription("Réglages").performClick()
+        regle.onNodeWithText("Se déconnecter").performClick()
+        regle.onNodeWithText("1 papier attend encore", substring = true).assertIsDisplayed()
+        regle.onAllNodesWithText("Se déconnecter")[1].performClick()
+        regle.onNodeWithText(texte(R.string.connexion_phrase)).assertIsDisplayed()
+        assertEquals(1, atelier.depot.papiers.value.size)
+    }
+
     @Test fun `on va de l'accueil a Quoi de neuf, et on revient`() {
-        val reglages = Reglages(app)
-        regle.setContent { KitTheme(reglages.theme, reglages.accent) { Appli(reglages) } }
+        ouvrir()
         regle.onNodeWithText(app.getString(R.string.vide_titre)).assertIsDisplayed()
         regle.onNodeWithContentDescription("Réglages").performClick()
-        regle.onNodeWithText("Sombre").performClick()
+        regle.onNodeWithText("Sombre").performScrollTo().performClick()
         assertEquals(ModeTheme.SOMBRE, Reglages(app).theme)
         regle.onNodeWithText("À propos").performScrollTo().performClick()
         regle.onNodeWithText(app.getString(R.string.signature)).assertIsDisplayed()
@@ -65,10 +256,21 @@ class AppliTest {
         assertEquals(Accent.SAPIN, Reglages(app).accent)
     }
 
-    /** « À propos » ne peut pas dire « Rien » si l'app a accès à Internet, ni l'inverse. */
+    /** « À propos » ne peut pas dire « Rien » si l'app a accès à Internet, ni l'inverse. Ici : le Nextcloud, et lui seul. */
     @Test fun `A propos dit vrai sur Internet`() {
         val permissions = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
-        assertEquals(Manifest.permission.INTERNET in permissions, FICHE.envois.isNotEmpty())
+        val envois = FICHE(app.resources).envois
+        assertEquals(Manifest.permission.INTERNET in permissions, envois.isNotEmpty())
+        assertEquals(listOf("Ton Nextcloud"), envois.map { it.vers })
+    }
+
+    @Test fun `Scanface est propose pour un PDF, et seulement pour un PDF`() {
+        fun propose(action: String, type: String) = app.packageManager.queryIntentActivities(
+            Intent(action).setDataAndType(if (action == Intent.ACTION_VIEW) Uri.parse("content://mail/1") else null, type).setPackage(app.packageName), 0,
+        ).any { it.activityInfo.name == MainActivity::class.java.name }
+        assertTrue(propose(Intent.ACTION_SEND, "application/pdf"))
+        assertTrue(propose(Intent.ACTION_VIEW, "application/pdf"))
+        assertTrue(!propose(Intent.ACTION_SEND, "image/jpeg"))
     }
 
     @Test fun `le journal a les memes lignes dans les deux langues`() {

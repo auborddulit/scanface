@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Aucune permission. Avant d'ajouter INTERNET : remplir « envois » dans FICHE (Ecrans.kt) et le README. -->
+    <!-- INTERNET vient de kit-nextcloud : seulement vers le Nextcloud de l'utilisateur. Les autres (état du réseau,
+         redémarrage) viennent de WorkManager, pour envoyer un papier en attente dès que le réseau revient.
+         Rien ne part dans les sauvegardes d'Android : ni le compte, ni les papiers. -->
     <application
-        android:allowBackup="true"
+        android:name=".Scanface"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/kit_sauvegarde_aucune"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/langues"
@@ -13,10 +18,23 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- « Partager » un PDF vers Scanface, depuis une autre app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <!-- « Ouvrir avec ». -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
     </application>
