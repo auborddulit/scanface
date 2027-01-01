@@ -9,7 +9,7 @@
 - [ ] **Clé de signature** : le propriétaire en crée une, propre à cette app, et en garde une copie. Deux secrets dans GitHub (*Settings → Secrets and variables → Actions*) : `KEYSTORE_BASE64` et `KEYSTORE_PASSWORD`. Sans eux, rien n'est publié.
 - [ ] **Empreinte de la clé** : après la première publication, la noter dans `fabrication.yml`.
 - [x] **Couleur de l'icône** (#FFFF66, jaune citron) : ajoutée au kit.
-- [ ] **Pack Mister Trait** : ajouter l'app dans son `sources.json`, une fois le vrai dessin fait.
+- [x] **Pack Mister Trait** : l'icône y est depuis le 01/01/2027.
 - [ ] **Étape 1** : connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit.
 - [ ] Étape 2 : photo et recadrage.
 - [ ] Étape 3 : lecture du titre et de la date, texte dans le PDF.

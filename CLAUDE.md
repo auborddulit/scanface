@@ -2,7 +2,7 @@
 
 *FR : Dis bonjour à mon petit scan ! · EN : Say hello to my little scan!*
 
-- Dépôt : `auborddulit/scanface`, privé au départ ; le propriétaire le rendra public
+- Dépôt : `auborddulit/scanface`, public
 - Identifiant : `io.github.auborddulit.scanface` (ne change plus après la première publication)
 - Nom affiché : « Scan » fin, « face » en gras
 - Licence : GPL-3.0 ou ultérieure. Vérifier que chaque bibliothèque est compatible.
