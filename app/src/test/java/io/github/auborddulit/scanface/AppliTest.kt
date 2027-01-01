@@ -27,6 +27,7 @@ import io.github.auborddulit.kit.ModeTheme
 import io.github.auborddulit.kit.nextcloud.Coffre
 import io.github.auborddulit.scanface.nextcloud.Dav
 import io.github.auborddulit.scanface.nextcloud.Fichiers
+import io.github.auborddulit.scanface.papiers.FormeMois
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import mockwebserver3.MockResponse
@@ -215,13 +216,41 @@ class AppliTest {
         regle.onNodeWithText(texte(R.string.ajouter_bouton)).performClick()
         regle.onNodeWithText("Maison").performClick()
         regle.onNodeWithText(texte(R.string.ranger_ici, "Maison")).performClick()
-        regle.onNodeWithText("Fichiers / Maison").assertIsDisplayed()
+        regle.onNodeWithText("Fichiers / Maison / 2027-01").assertIsDisplayed()
         assertEquals(listOf("Factures", "Garanties", "Maison"), Reglages(app).boutons.map { it.dossier })
         regle.onNodeWithText("Maison").performClick()
         regle.onNodeWithText(texte(R.string.retirer_bouton)).performClick()
         regle.waitForIdle()
         assertEquals(2, atelier.reglages.boutons.size)
         assertTrue("Maison/Travaux/" in faux.fichiers)
+    }
+
+    @Test fun `un bouton se passe du dossier du mois, ou change la forme de son nom`() {
+        val atelier = ouvrir()
+        regle.onNodeWithContentDescription("Réglages").performClick()
+        regle.onNodeWithText("Fichiers / Garanties / 2027-01").performClick()
+        regle.onNodeWithText(texte(R.string.par_mois)).performClick()
+        regle.onNodeWithText(texte(R.string.par_mois_non)).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.forme_mois)).assertDoesNotExist()
+        regle.onNodeWithText(texte(R.string.par_mois)).performClick()
+        regle.onNodeWithText(texte(R.string.forme_mois)).performClick()
+        regle.onNodeWithText("2027-01 janvier").performClick()
+        regle.onNodeWithText("Fichiers / Garanties / 2027-01 janvier").assertIsDisplayed()
+        regle.onNodeWithText("Fichiers / Factures / 2027-01").performClick()
+        regle.onNodeWithText(texte(R.string.par_mois)).performClick()
+        regle.runOnIdle { assertEquals(listOf(null, FormeMois.ANNEE_MOIS_NOM), Reglages(app).boutons.map { it.mois?.forme }) }
+        regle.runOnIdle { atelier.reglages.changerMois(Bouton.AUTRE, null) }
+
+        atelier.recevoir()
+        taper("EDF", "28122026")
+        regle.onNodeWithText("Factures /").assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.date_aide)).assertDoesNotExist()
+        regle.onNodeWithText("Garanties").performClick()
+        regle.onNodeWithText("Garanties / 2026-12 décembre /").assertIsDisplayed()
+        regle.onNodeWithText("Factures").performClick()
+        regle.onNodeWithText(texte(R.string.envoyer)).performClick()
+        regle.waitForIdle()
+        assertEquals(listOf("Factures/EDF 2026-12-28.pdf"), faux.fichiers.keys.filter { it.endsWith(".pdf") })
     }
 
     @Test fun `se deconnecter garde les papiers en attente`() {

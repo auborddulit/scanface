@@ -88,13 +88,14 @@ class Depot(private val dossier: File) {
         Papier(
             id, j.getString("titre"), LocalDate.parse(j.getString("date")), j.getString("dossier"), j.getString("bouton"),
             j.getString("nomDOrigine"), j.getInt("pages"), Etat.valueOf(j.getString("etat")), j.getLong("cree"), j.optBoolean("envoiIncertain"),
+            DossierMois.lire(if (j.has("mois")) j.getString("mois") else null),
         )
     } catch (_: Exception) {
         null
     }
 
     private fun Papier.enJson() = JSONObject().put("titre", titre).put("date", date.toString()).put("dossier", dossier).put("bouton", bouton)
-        .put("nomDOrigine", nomDOrigine).put("pages", pages).put("etat", etat.name).put("cree", cree).put("envoiIncertain", envoiIncertain).toString()
+        .put("nomDOrigine", nomDOrigine).put("pages", pages).put("etat", etat.name).put("cree", cree).put("envoiIncertain", envoiIncertain).put("mois", mois.enCle()).toString()
 
     private companion object {
         const val PROVISOIRE = ".provisoire"

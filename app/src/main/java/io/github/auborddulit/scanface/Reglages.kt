@@ -8,13 +8,18 @@ import androidx.compose.runtime.setValue
 import io.github.auborddulit.kit.Accent
 import io.github.auborddulit.kit.LangueAppli
 import io.github.auborddulit.kit.ModeTheme
+import io.github.auborddulit.scanface.papiers.DossierMois
+import io.github.auborddulit.scanface.papiers.enCle
 import java.util.Locale
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Un bouton de « Ranger dans » et son dossier de départ, depuis la racine du Nextcloud (« Maison/Factures »). */
-data class Bouton(val id: String, val nom: String, val dossier: String) {
+/**
+ * Un bouton de « Ranger dans » et son dossier de départ, depuis la racine du Nextcloud (« Maison/Factures »).
+ * [mois] : la forme de son dossier du mois, ou null si ses papiers vont tous dans le même dossier.
+ */
+data class Bouton(val id: String, val nom: String, val dossier: String, val mois: DossierMois?) {
     /** « Factures » et « Garanties » restent toujours ; les autres ont été ajoutés par l'utilisateur. */
     val ajoute: Boolean get() = id != FACTURES && id != GARANTIES
 
@@ -49,7 +54,7 @@ class Reglages(contexte: Context) {
     }
 
     /** Un bouton tel qu'il est gardé. Sans nom ou sans dossier choisi, c'est « Factures » ou « Garanties », dans la langue de l'app. */
-    private data class Garde(val id: String, val nom: String?, val dossier: String?)
+    private data class Garde(val id: String, val nom: String?, val dossier: String?, val mois: DossierMois? = DossierMois.DEFAUT)
 
     private var gardes by mutableStateOf(lireBoutons())
 
@@ -59,7 +64,7 @@ class Reglages(contexte: Context) {
             val textes = LangueAppli.habiller(app)
             return gardes.map { g ->
                 val defaut = NOMS[g.id]?.let(textes::getString).orEmpty()
-                Bouton(g.id, g.nom ?: defaut, g.dossier ?: defaut)
+                Bouton(g.id, g.nom ?: defaut, g.dossier ?: defaut, g.mois)
             }
         }
 
@@ -67,11 +72,28 @@ class Reglages(contexte: Context) {
     var autreDossier by mutableStateOf(prefs.getString(AUTRE_DOSSIER, null))
         private set
 
+    /** Le dossier du mois dans un dossier choisi avec « Autre… ». */
+    var autreMois by mutableStateOf(DossierMois.lire(prefs.getString(AUTRE_MOIS, null)))
+        private set
+
+    /** La langue des noms de mois, pour un nouveau choix : celle de l'app. */
+    fun langueDesMois(): String = LangueAppli.habiller(app).getString(R.string.langue_des_mois)
+
+    /** Change le dossier du mois d'un bouton, ou de « Autre… ». Les papiers déjà rangés ou en attente ne bougent pas. */
+    fun changerMois(id: String, mois: DossierMois?) {
+        if (id == Bouton.AUTRE) {
+            autreMois = mois
+            prefs.edit().putString(AUTRE_MOIS, mois.enCle()).apply()
+        } else {
+            ecrireBoutons(gardes.map { if (it.id == id) it.copy(mois = mois) else it })
+        }
+    }
+
     /** Le dernier choix reste coché. */
     fun dernierChoix(): Bouton {
         val id = prefs.getString(DERNIER, null)
         val autre = autreDossier
-        if (id == Bouton.AUTRE && autre != null) return Bouton(Bouton.AUTRE, "", autre)
+        if (id == Bouton.AUTRE && autre != null) return Bouton(Bouton.AUTRE, "", autre, autreMois)
         return boutons.firstOrNull { it.id == id } ?: boutons.first()
     }
 
@@ -104,7 +126,7 @@ class Reglages(contexte: Context) {
     private fun ecrireBoutons(nouveaux: List<Garde>) {
         gardes = nouveaux
         val tableau = JSONArray()
-        nouveaux.forEach { tableau.put(JSONObject().put("id", it.id).putOpt("nom", it.nom).putOpt("dossier", it.dossier)) }
+        nouveaux.forEach { tableau.put(JSONObject().put("id", it.id).putOpt("nom", it.nom).putOpt("dossier", it.dossier).put("mois", it.mois.enCle())) }
         prefs.edit().putString(BOUTONS, tableau.toString()).remove(ANCIENS_BOUTONS).apply()
     }
 
@@ -116,7 +138,8 @@ class Reglages(contexte: Context) {
             (0 until tableau.length()).map { tableau.getJSONObject(it) }.map { j ->
                 val id = j.getString("id")
                 // Un nom ou un dossier ne manque que pour « Factures » et « Garanties ».
-                if (id in NOMS) Garde(id, null, j.optString("dossier").ifEmpty { null }) else Garde(id, j.getString("nom"), j.getString("dossier"))
+                val mois = DossierMois.lire(if (j.has("mois")) j.getString("mois") else null)
+                if (id in NOMS) Garde(id, null, j.optString("dossier").ifEmpty { null }, mois) else Garde(id, j.getString("nom"), j.getString("dossier"), mois)
             }
         }
     } catch (_: Exception) {
@@ -143,6 +166,7 @@ class Reglages(contexte: Context) {
         const val ANCIENS_BOUTONS = "boutons"
         const val DERNIER = "dernier_choix"
         const val AUTRE_DOSSIER = "autre_dossier"
+        const val AUTRE_MOIS = "autre_mois"
         const val THEME = "theme"
         const val ACCENT = "accent"
     }

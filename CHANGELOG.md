@@ -11,6 +11,7 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - Connexion à ton Nextcloud, par la page de ton serveur.
 - Un PDF, importé ou partagé depuis une autre app, se range dans ton Nextcloud : tu tapes le titre et la date, tu choisis le dossier.
 - Sans réseau, le PDF attend sur le téléphone, puis part tout seul.
+- Dans les réglages, chaque bouton peut se passer du dossier du mois, ou changer la forme de son nom.
 - Corrigé : les boutons « Factures » et « Garanties » suivent la langue de l'app.
 - Corrigé : le même PDF envoyé deux fois donne bien deux fichiers, le deuxième avec « (2) ».
 
@@ -20,5 +21,6 @@ This changelog is also the app's “What's new” screen, and its first part bec
 - Sign in to your Nextcloud, through your server's own page.
 - A PDF, imported or shared from another app, gets filed in your Nextcloud: you type the title and the date, and pick the folder.
 - Without a network, the PDF waits on the phone, then leaves on its own.
+- In settings, each button can do without the month folder, or change how it is named.
 - Fixed: the “Invoices” and “Warranties” buttons follow the app's language.
 - Fixed: the same PDF sent twice now gives two files, the second one with “(2)”.

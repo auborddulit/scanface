@@ -140,7 +140,7 @@ class Atelier(
                     val nom = nomDe(adresse)
                     remplace?.copy(id = id, nomDOrigine = nom, pages = pages) ?: run {
                         val choix = reglages.dernierChoix()
-                        Papier(id, "", aujourdhui(), choix.dossier, choix.id, nom, pages, Etat.A_VERIFIER, System.currentTimeMillis())
+                        Papier(id, "", aujourdhui(), choix.dossier, choix.id, nom, pages, Etat.A_VERIFIER, System.currentTimeMillis(), mois = choix.mois)
                     }
                 }
             }

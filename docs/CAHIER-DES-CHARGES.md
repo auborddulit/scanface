@@ -29,7 +29,7 @@ Demandé par le propriétaire le 01/01/2027, pour une facture reçue par mail ou
 ## Où vont les fichiers
 
 - « Ranger dans » propose **Factures**, **Garanties** et **Autre…** (un dossier au choix). Le dernier choix reste coché. Le propriétaire peut ajouter ses propres boutons, chacun avec son dossier de départ.
-- Dans ce dossier, un dossier par mois : `Factures/2027-01/`. Il est créé s'il n'existe pas.
+- Dans ce dossier, un dossier par mois : `Factures/2027-01/`. Il est créé s'il n'existe pas. Chaque bouton, et « Autre… », peut s'en passer, ou changer la forme de son nom : `2027-01`, `2027-01 janvier`, `01-2027` ou `janvier 2027` (`7-dossier-du-mois-reglages.png`, `8-dossier-du-mois-nom.png`).
 - Le nom est **le titre, puis la date** : `Facture EDF 2027-01-12.pdf`.
 - **La date est celle écrite sur le papier**, pour le nom comme pour le dossier : une facture de décembre scannée en janvier va dans `2026-12`. Sans date trouvée, c'est celle du scan. Sans titre trouvé, le nom est juste la date.
 - Un fichier déjà présent n'est **jamais** écrasé : le nouveau prend un numéro.

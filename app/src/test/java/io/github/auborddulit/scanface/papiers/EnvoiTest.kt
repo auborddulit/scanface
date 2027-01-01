@@ -85,6 +85,19 @@ class EnvoiTest {
         assertTrue(expediteur.arrivee.first().renomme)
     }
 
+    @Test fun `un papier garde son dossier du mois apres une fermeture`() = runBlocking {
+        val sans = ajouter("EDF").copy(mois = null)
+        val nomme = ajouter("Eau").copy(mois = DossierMois(FormeMois.ANNEE_MOIS_NOM, "fr"))
+        depot.enregistrer(sans); depot.enregistrer(nomme)
+        depot = Depot(lieu)
+        assertEquals(listOf(sans, nomme), depot.papiers.value)
+        assertEquals(Bilan.TOUT_EST_PARTI, expediteur(depot).envoyerTout())
+        assertEquals(
+            setOf("Factures/EDF 2026-12-28.pdf", "Factures/2026-12 décembre/Eau 2026-12-28.pdf"),
+            faux.fichiers.keys.filter { it.endsWith(".pdf") }.toSet(),
+        )
+    }
+
     @Test fun `un refus net ne laisse pas de doute`() = runBlocking {
         val papier = ajouter("EDF")
         faux.auLieuDeRanger = { MockResponse(code = 507) }

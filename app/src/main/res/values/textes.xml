@@ -61,7 +61,18 @@
     <string name="dossiers_illisibles">Your Nextcloud isn\'t answering. Check your network.</string>
     <string name="ajouter_bouton">Add a button</string>
     <string name="ranger_dans_aide">Each button has its folder in your Nextcloud.</string>
-    <string name="changer_dossier">Change folder</string>
+    <string name="dossier">Folder</string>
+    <string name="autre_aide">A folder picked on the spot</string>
+    <string name="par_mois">One folder per month</string>
+    <string name="par_mois_oui">Created on its own, from the date of the paper</string>
+    <string name="par_mois_non">All papers go into the same folder</string>
+    <string name="forme_mois">Name of the month folder</string>
+    <string name="forme_exemple">Example for a paper from January %1$s</string>
+    <string name="forme_ordre">Months stay in order</string>
+    <string name="forme_annees_melees">Sorted by month, all years mixed</string>
+    <string name="forme_alphabetique">Sorted alphabetically</string>
+    <!-- La langue des noms de mois dans les dossiers : « en » ou « fr ». -->
+    <string name="langue_des_mois">en</string>
     <string name="retirer_bouton">Remove the button</string>
     <string name="retirer_bouton_aide">The folder and its papers stay in your Nextcloud.</string>
     <string name="connexion_phrase">Scanface files your papers in your Nextcloud.</string>

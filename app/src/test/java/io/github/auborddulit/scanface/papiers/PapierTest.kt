@@ -22,6 +22,21 @@ class PapierTest {
         assertEquals("Maison/Travaux/2027-01", papier("x", dossier = "Maison/Travaux").dossierFinal)
     }
 
+    @Test fun `le dossier du mois s'ecrit de quatre facons, ou pas du tout`() {
+        fun ou(forme: FormeMois, langue: String) = papier("x", LocalDate.of(2027, 2, 3)).copy(mois = DossierMois(forme, langue)).dossierFinal
+        assertEquals("Factures/2027-02", ou(FormeMois.ANNEE_MOIS, "fr"))
+        assertEquals("Factures/2027-02 février", ou(FormeMois.ANNEE_MOIS_NOM, "fr"))
+        assertEquals("Factures/2027-02 February", ou(FormeMois.ANNEE_MOIS_NOM, "en"))
+        assertEquals("Factures/02-2027", ou(FormeMois.MOIS_ANNEE, "fr"))
+        assertEquals("Factures/février 2027", ou(FormeMois.NOM_ANNEE, "fr"))
+        assertEquals("Factures", papier("x").copy(mois = null).dossierFinal)
+    }
+
+    @Test fun `le choix du dossier du mois se garde`() {
+        for (m in FormeMois.entries.map { DossierMois(it, "fr") } + null) assertEquals(m, DossierMois.lire(m.enCle()))
+        assertEquals("avant ce réglage", DossierMois.DEFAUT, DossierMois.lire(null))
+    }
+
     @Test fun `le titre donne toujours un nom de fichier valable`() {
         assertEquals("Facture 12 2026 2027-01-12.pdf", papier("Facture 12/2026 ?").nomDuFichier)
         assertEquals("EDF 3.2 2027-01-12.pdf", papier("..EDF 3.2..").nomDuFichier)
