@@ -36,6 +36,7 @@ class FichiersTest {
 
     private fun pdf(texte: String = "Facture inventée"): File = dossier.newFile().apply { writeBytes(pdfDEssai(texte)) }
     private fun ranger(fichier: File = pdf(), ou: String = "Factures/2027-01", nom: String = NOM) = fichiers.ranger(faux.compte, ou, nom, fichier)
+    private fun pdfRanges() = faux.fichiers.keys.filter { it.endsWith(".pdf") }.map { it.substringAfterLast('/') }
 
     @Test fun `le PDF arrive intact, et les dossiers qui manquent sont crees`() {
         val f = pdf()
@@ -57,13 +58,29 @@ class FichiersTest {
         assertArrayEquals(byteArrayOf(1, 2, 3), faux.fichiers["Factures/2027-01/$NOM"])
     }
 
+    @Test fun `le meme PDF envoye deux fois donne deux fichiers`() {
+        val f = pdf()
+        assertEquals(Resultat.Reussi(NOM), ranger(f))
+        assertEquals(Resultat.Reussi("Facture EDF 2027-01-12 (2).pdf"), ranger(f))
+        assertEquals(listOf("Facture EDF 2027-01-12 (2).pdf", NOM), pdfRanges())
+    }
+
+    @Test fun `un fichier deja la n'est pas ecrase, meme si la condition se perd en route`() {
+        faux.oublieLaCondition = true
+        faux.deposer("Factures/2027-01/$NOM", byteArrayOf(1, 2, 3))
+        assertEquals(Resultat.Reussi("Facture EDF 2027-01-12 (2).pdf"), ranger())
+        assertArrayEquals(byteArrayOf(1, 2, 3), faux.fichiers["Factures/2027-01/$NOM"])
+    }
+
     @Test fun `un PDF deja arrive n'est pas range deux fois`() {
         val f = pdf()
+        var partis = 0
         faux.coupures = 1_000 // la liaison coupe à chaque envoi, même quand l'app réessaie d'elle-même
-        assertEquals(Resultat.Rate(Panne.SERVEUR_MUET), ranger(f))
+        assertEquals(Resultat.Rate(Panne.SERVEUR_MUET), fichiers.ranger(faux.compte, "Factures/2027-01", NOM, f) { partis++ })
+        assertEquals(1, partis)
         faux.coupures = 0
-        assertEquals(Resultat.Reussi(NOM), ranger(f))
-        assertEquals(1, faux.fichiers.keys.count { it.endsWith(".pdf") })
+        assertEquals(Resultat.Reussi(NOM), fichiers.ranger(faux.compte, "Factures/2027-01", NOM, f, incertain = true))
+        assertEquals(listOf(NOM), pdfRanges())
     }
 
     @Test fun `une seule coupure pendant l'envoi ne fait ni echec ni doublon`() {

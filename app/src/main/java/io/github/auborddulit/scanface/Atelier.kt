@@ -90,8 +90,10 @@ class Atelier(
 
     /** « Envoyer » : le papier est gardé tel que l'utilisateur l'a validé, puis part. Faux si le téléphone n'a pas pu l'écrire. */
     suspend fun ranger(papier: Papier): Boolean {
+        // Corrigé sous un autre nom : ce qui a pu arriver sous l'ancien ne compte plus.
+        val memeNom = depot.papier(papier.id)?.let { it.dossierFinal == papier.dossierFinal && it.nomDuFichier == papier.nomDuFichier } == true
         try {
-            withContext(io) { depot.enregistrer(papier.copy(etat = Etat.EN_ATTENTE)) }
+            withContext(io) { depot.enregistrer(papier.copy(etat = Etat.EN_ATTENTE, envoiIncertain = papier.envoiIncertain && memeNom)) }
         } catch (_: IOException) {
             return false
         }

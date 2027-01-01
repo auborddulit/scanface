@@ -29,22 +29,31 @@ class Fichiers(private val dav: Dav = Dav()) {
      * Range [fichier] dans [dossier], créé au besoin, sous le nom [nom] (« Facture EDF 2027-01-12.pdf »).
      * Un fichier déjà là n'est jamais remplacé : le nouveau prend un numéro. Rend le nom sous lequel il est rangé.
      *
-     * Si un fichier du même nom a exactement le même contenu, c'est le même papier : l'envoi précédent était
-     * arrivé, mais le téléphone n'avait pas reçu la réponse. Il n'est pas rangé une deuxième fois.
+     * [incertain] : un envoi précédent de ce papier est peut-être arrivé sans que le téléphone l'apprenne. Alors, et
+     * alors seulement, un fichier du même nom et de même contenu est ce papier : il n'est pas rangé une deuxième fois.
+     * [avantEnvoi] est appelé juste avant que le fichier parte.
      */
-    fun ranger(ident: Identifiants, dossier: String, nom: String, fichier: File): Resultat<String> = tenter {
+    fun ranger(
+        ident: Identifiants, dossier: String, nom: String, fichier: File, incertain: Boolean = false, avantEnvoi: () -> Unit = {},
+    ): Resultat<String> = tenter {
         val chemin = morceaux(dossier)
+        var doute = incertain
         creer(ident, chemin)
         for (numero in 1..NUMEROS) {
             val essai = if (numero == 1) nom else numerote(nom, numero)
             val ici = adresse(ident, chemin + essai, dossier = false)
-            // « If-None-Match: * » : le serveur refuse d'écrire si un fichier porte déjà ce nom.
-            val code = dav.demander(ident, "PUT", ici, mapOf("If-None-Match" to "*"), fichier.asRequestBody(PDF)) { r, _ -> r.code }
-            when {
-                code == 201 || code == 204 -> return@tenter essai
-                code != 412 -> throw EchecDav(Panne.AUTRE)
-                identique(ident, ici, fichier) -> return@tenter essai
+            // Deux protections valent mieux qu'une : l'app regarde d'abord si le nom est libre, et le serveur refuse
+            // d'écrire si un fichier est apparu entre-temps (« If-None-Match: * », qu'un intermédiaire pourrait perdre).
+            if (proprietes(ident, ici, 0) == null) {
+                avantEnvoi()
+                val passages = Dav.Passages()
+                val code = dav.demander(ident, "PUT", ici, mapOf("If-None-Match" to "*"), fichier.asRequestBody(PDF), passages) { r, _ -> r.code }
+                if (code == 201 || code == 204) return@tenter essai
+                if (code != 412) throw EchecDav(Panne.AUTRE)
+                // Parti deux fois : le fichier qui occupe ce nom est sans doute le premier passage.
+                if (passages.nombre > 1) doute = true
             }
+            if (doute && identique(ident, ici, fichier)) return@tenter essai
         }
         throw EchecDav(Panne.AUTRE)
     }

@@ -24,7 +24,7 @@
 
 ### Prises par Claude pendant l'étape 1
 
-- Nom déjà pris : le nouveau fichier reçoit « (2) ». Si le fichier déjà là est exactement le même (réponse du serveur perdue en route), le papier est considéré comme arrivé.
+- Nom déjà pris : le nouveau fichier reçoit « (2) », même si c'est exactement le même PDF (choix du propriétaire, 01/01/2027). Seule exception : si la réponse du serveur s'est perdue pendant l'envoi, le fichier identique déjà là est ce papier, et il n'est pas rangé deux fois.
 - Quitter « Vérifier » sans envoyer oublie la copie importée : l'original est toujours là d'où il vient. Quitter une correction remet le papier en attente, tel quel.
 - Un appui sur un papier en attente propose : envoyer maintenant, corriger, supprimer (avec confirmation). Ce panneau n'est pas dans les maquettes.
 - Se déconnecter ne supprime pas les papiers en attente ; ils partent à la connexion suivante.
@@ -32,6 +32,7 @@
 - Pas de sauvegarde Android (`allowBackup=false`) : les papiers et la connexion ne quittent pas le téléphone par ce chemin.
 - OkHttp pour ranger les fichiers, WorkManager pour l'envoi dès que le réseau revient (Apache 2.0 tous les deux).
 - Les garanties se rangent sans durée jusqu'à l'étape 4.
+- Le nom et le dossier de départ de « Factures » et « Garanties » suivent la langue de l'app, tant que le dossier n'a été ni choisi ni utilisé.
 
 ## À signaler au kit
 
@@ -42,4 +43,4 @@ Aucun ticket n'est encore ouvert dans son dépôt.
 
 ## Questions en attente
 
-- Aucune.
+- **Dossier du mois** : le propriétaire veut pouvoir l'enlever, bouton par bouton, et choisir la forme de son nom (2027-01, 01-2027…). Maquettes à valider avant le code.

@@ -80,6 +80,9 @@ class FauxNextcloud : AutoCloseable {
     var coupures = 0
     var accepteLeMotDePasse = true
 
+    /** Un intermédiaire perd la condition « seulement si ce nom est libre » : le serveur écraserait. */
+    var oublieLaCondition = false
+
     init {
         serveur.useHttps(HandshakeCertificates.Builder().heldCertificate(certificat).build().sslSocketFactory())
         serveur.dispatcher = object : Dispatcher() {
@@ -135,7 +138,8 @@ class FauxNextcloud : AutoCloseable {
         fun existe(d: String) = d.isEmpty() || d in fichiers
         fun parent(c: String) = c.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
         when (demande.method) {
-            "PROPFIND" -> if (!existe(dossier)) MockResponse(code = 404) else plusieurs(
+            "PROPFIND" -> if (chemin in fichiers && !chemin.endsWith("/")) plusieurs(element(adresseDe(chemin), "<d:resourcetype/>"))
+            else if (!existe(dossier)) MockResponse(code = 404) else plusieurs(
                 element(adresseDe(dossier), DOSSIER),
                 *fichiers.keys.filter { demande.headers["Depth"] == "1" && it != dossier && parent(it) == dossier }
                     .map { element(adresseDe(it), if (it.endsWith("/")) DOSSIER else "<d:resourcetype/>") }.toTypedArray(),
@@ -147,7 +151,7 @@ class FauxNextcloud : AutoCloseable {
             }
             "PUT" -> auLieuDeRanger?.invoke(chemin) ?: when {
                 !existe(parent(chemin)) -> MockResponse(code = 409)
-                chemin in fichiers && demande.headers["If-None-Match"] == "*" -> MockResponse(code = 412)
+                chemin in fichiers && demande.headers["If-None-Match"] == "*" && !oublieLaCondition -> MockResponse(code = 412)
                 else -> { fichiers[chemin] = demande.body?.toByteArray() ?: ByteArray(0); MockResponse(code = 201) }
             }.let {
                 if (coupures-- > 0) MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build() else it

@@ -1,12 +1,14 @@
 package io.github.auborddulit.scanface
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.auborddulit.kit.Accent
 import io.github.auborddulit.kit.LangueAppli
 import io.github.auborddulit.kit.ModeTheme
+import java.util.Locale
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
@@ -46,9 +48,20 @@ class Reglages(contexte: Context) {
         prefs.edit().putString(ACCENT, choix.cle).apply()
     }
 
-    /** Les boutons de « Ranger dans », sans « Autre… ». */
-    var boutons by mutableStateOf(lireBoutons())
-        private set
+    /** Un bouton tel qu'il est gardé. Sans nom ou sans dossier choisi, c'est « Factures » ou « Garanties », dans la langue de l'app. */
+    private data class Garde(val id: String, val nom: String?, val dossier: String?)
+
+    private var gardes by mutableStateOf(lireBoutons())
+
+    /** Les boutons de « Ranger dans », sans « Autre… ». Recalculés à chaque lecture : la langue a pu changer. */
+    val boutons: List<Bouton>
+        get() {
+            val textes = LangueAppli.habiller(app)
+            return gardes.map { g ->
+                val defaut = NOMS[g.id]?.let(textes::getString).orEmpty()
+                Bouton(g.id, g.nom ?: defaut, g.dossier ?: defaut)
+            }
+        }
 
     /** Le dossier choisi la dernière fois avec « Autre… », ou null. */
     var autreDossier by mutableStateOf(prefs.getString(AUTRE_DOSSIER, null))
@@ -64,8 +77,8 @@ class Reglages(contexte: Context) {
 
     fun retenirChoix(id: String, dossier: String) {
         prefs.edit().putString(DERNIER, id).apply()
-        // Les dossiers de départ ne changent plus, même si la langue de l'app change.
-        if (!prefs.contains(BOUTONS)) ecrireBoutons(boutons)
+        // Un dossier qui a servi ne change plus, même si la langue de l'app change.
+        ecrireBoutons(gardes.map { if (it.id == id && it.dossier == null) it.copy(dossier = dossier) else it })
         if (id == Bouton.AUTRE) {
             autreDossier = dossier
             prefs.edit().putString(AUTRE_DOSSIER, dossier).apply()
@@ -74,42 +87,60 @@ class Reglages(contexte: Context) {
 
     /** Ajoute un bouton qui porte le nom de son dossier : « Travaux » pour « Maison/Travaux ». */
     fun ajouterBouton(dossier: String) =
-        ecrireBoutons(boutons + Bouton(UUID.randomUUID().toString(), dossier.substringAfterLast('/'), dossier))
+        ecrireBoutons(gardes + Garde(UUID.randomUUID().toString(), dossier.substringAfterLast('/'), dossier))
 
     fun changerDossier(id: String, dossier: String) = ecrireBoutons(
-        boutons.map {
+        gardes.map {
             when {
                 it.id != id -> it
-                it.ajoute -> it.copy(nom = dossier.substringAfterLast('/'), dossier = dossier)
-                else -> it.copy(dossier = dossier)
+                it.id in NOMS -> it.copy(dossier = dossier)
+                else -> it.copy(nom = dossier.substringAfterLast('/'), dossier = dossier)
             }
         },
     )
 
-    fun retirerBouton(id: String) = ecrireBoutons(boutons.filterNot { it.id == id && it.ajoute })
+    fun retirerBouton(id: String) = ecrireBoutons(gardes.filterNot { it.id == id && it.id !in NOMS })
 
-    private fun ecrireBoutons(nouveaux: List<Bouton>) {
-        boutons = nouveaux
+    private fun ecrireBoutons(nouveaux: List<Garde>) {
+        gardes = nouveaux
         val tableau = JSONArray()
-        nouveaux.forEach { tableau.put(JSONObject().put("id", it.id).put("nom", it.nom).put("dossier", it.dossier)) }
-        prefs.edit().putString(BOUTONS, tableau.toString()).apply()
+        nouveaux.forEach { tableau.put(JSONObject().put("id", it.id).putOpt("nom", it.nom).putOpt("dossier", it.dossier)) }
+        prefs.edit().putString(BOUTONS, tableau.toString()).remove(ANCIENS_BOUTONS).apply()
     }
 
-    private fun lireBoutons(): List<Bouton> {
-        val lus = try {
-            val tableau = JSONArray(prefs.getString(BOUTONS, null) ?: "[]")
-            (0 until tableau.length()).map { tableau.getJSONObject(it) }.map { Bouton(it.getString("id"), it.getString("nom"), it.getString("dossier")) }
-        } catch (_: Exception) {
-            emptyList()
+    private fun lireBoutons(): List<Garde> =
+        lire(BOUTONS)?.takeIf { it.isNotEmpty() } ?: lire(ANCIENS_BOUTONS)?.takeIf { it.isNotEmpty() }?.map(::reprendre) ?: NOMS.keys.map { Garde(it, null, null) }
+
+    private fun lire(cle: String): List<Garde>? = try {
+        prefs.getString(cle, null)?.let(::JSONArray)?.let { tableau ->
+            (0 until tableau.length()).map { tableau.getJSONObject(it) }.map { j ->
+                val id = j.getString("id")
+                // Un nom ou un dossier ne manque que pour « Factures » et « Garanties ».
+                if (id in NOMS) Garde(id, null, j.optString("dossier").ifEmpty { null }) else Garde(id, j.getString("nom"), j.getString("dossier"))
+            }
         }
-        val textes = LangueAppli.habiller(app)
-        val noms = mapOf(Bouton.FACTURES to textes.getString(R.string.factures), Bouton.GARANTIES to textes.getString(R.string.garanties))
-        if (lus.isEmpty()) return noms.map { (id, nom) -> Bouton(id, nom, nom) }
-        return lus.map { b -> noms[b.id]?.let { b.copy(nom = it) } ?: b }
+    } catch (_: Exception) {
+        null
+    }
+
+    /**
+     * Jusqu'à la version 0.1.8, un dossier de départ jamais choisi restait dans la langue du premier lancement
+     * (« Warranties » dans une app en français). Il suit de nouveau la langue, sauf s'il vient de servir.
+     */
+    private fun reprendre(garde: Garde): Garde {
+        val nom = NOMS[garde.id] ?: return garde
+        if (prefs.getString(DERNIER, null) == garde.id) return garde
+        val parDefaut = listOf(Locale.ENGLISH, Locale.FRENCH).map { langue ->
+            app.createConfigurationContext(Configuration(app.resources.configuration).apply { setLocale(langue) }).getString(nom)
+        }
+        return if (garde.dossier in parDefaut) garde.copy(dossier = null) else garde
     }
 
     private companion object {
-        const val BOUTONS = "boutons"
+        /** Les deux boutons qui restent toujours, et leur nom. */
+        val NOMS = mapOf(Bouton.FACTURES to R.string.factures, Bouton.GARANTIES to R.string.garanties)
+        const val BOUTONS = "boutons_2"
+        const val ANCIENS_BOUTONS = "boutons"
         const val DERNIER = "dernier_choix"
         const val AUTRE_DOSSIER = "autre_dossier"
         const val THEME = "theme"

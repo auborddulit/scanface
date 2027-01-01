@@ -4,6 +4,7 @@ import io.github.auborddulit.kit.nextcloud.Identifiants
 import io.github.auborddulit.scanface.nextcloud.Fichiers
 import io.github.auborddulit.scanface.nextcloud.Panne
 import io.github.auborddulit.scanface.nextcloud.Resultat
+import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -120,12 +121,29 @@ class Expediteur(
 
     private fun enAttente() = depot.papiers.value.filter { it.etat == Etat.EN_ATTENTE && it.id != misDeCote }
 
+    private fun noter(papier: Papier, incertain: Boolean) {
+        if (depot.papier(papier.id)?.envoiIncertain == incertain) return
+        try {
+            depot.enregistrer(papier.copy(envoiIncertain = incertain))
+        } catch (_: IOException) {
+            // Téléphone plein : mieux vaut un doublon possible qu'un papier qui ne part pas.
+        }
+    }
+
     /** Un envoi commencé va à son terme : sinon, le papier serait arrivé sans que l'app le sache. */
     private suspend fun envoyer(ident: Identifiants, papier: Papier): Panne? = withContext(NonCancellable + io) {
         _enCours.value = papier.id
         try {
-            when (val r = fichiers.ranger(ident, papier.dossierFinal, papier.nomDuFichier, depot.pdf(papier.id))) {
-                is Resultat.Rate -> r.panne
+            val resultat = fichiers.ranger(
+                ident, papier.dossierFinal, papier.nomDuFichier, depot.pdf(papier.id), papier.envoiIncertain,
+                avantEnvoi = { noter(papier, incertain = true) },
+            )
+            when (val r = resultat) {
+                is Resultat.Rate -> {
+                    // Un refus net : rien n'est arrivé. Sinon, le doute reste noté, même si l'app se ferme.
+                    if (r.panne != Panne.SERVEUR_MUET && r.panne != Panne.AUTRE) noter(papier, papier.envoiIncertain)
+                    r.panne
+                }
                 is Resultat.Reussi -> {
                     depot.retirer(papier.id)
                     _pannes.value -= papier.id
