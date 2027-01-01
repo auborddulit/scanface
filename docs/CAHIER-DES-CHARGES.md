@@ -1,0 +1,61 @@
+# Cahier des charges de Scanface
+
+Décidé avec le propriétaire le 1er janvier 2027. Ce fichier fait foi pour ce que l'app doit faire.
+
+## Le but
+
+Ranger un papier administratif dans son Nextcloud avec le moins d'appuis possible : **ouvrir, photographier, envoyer**.
+
+- **Une seule page par scan.** Pour les documents de plusieurs pages, le propriétaire garde [FairScan](https://fairscan.org/).
+- L'app fonctionne seule : elle a son propre appareil photo et ne dépend pas de FairScan.
+
+## Les écrans
+
+Maquettes validées le 01/01/2027, dans [`maquettes/`](maquettes). La couleur d'accent y est un exemple.
+
+1. **Photo** (`1-photo.png`) : c'est l'écran d'ouverture. Le contour de la page est cherché en direct. Un appui prend la photo, puis la page est recadrée et redressée toute seule. Une maison mène à l'accueil, un éclair allume la lumière.
+2. **Vérifier** (`2-verifier-facture.png`, `2-verifier-garantie.png`) : où ranger, le titre et la date, puis « Envoyer ». L'adresse exacte du futur fichier est toujours affichée. « Reprendre la photo » recommence.
+3. **Accueil** (`3-accueil.png`) : les factures du mois, puis les garanties en cours, celles qui finissent bientôt en premier.
+
+## Où vont les fichiers
+
+- « Ranger dans » propose **Factures**, **Garanties** et **Autre…** (un dossier au choix). Le dernier choix reste coché. Le propriétaire peut ajouter ses propres boutons, chacun avec son dossier de départ.
+- Dans ce dossier, un dossier par mois : `Factures/2027-01/`. Il est créé s'il n'existe pas.
+- Le nom est **le titre, puis la date** : `Facture EDF 2027-01-12.pdf`.
+- **La date est celle écrite sur le papier**, pour le nom comme pour le dossier : une facture de décembre scannée en janvier va dans `2026-12`. Sans date trouvée, c'est celle du scan. Sans titre trouvé, le nom est juste la date.
+- Un fichier déjà présent n'est **jamais** écrasé : le nouveau prend un numéro.
+- Une fois le fichier bien arrivé, aucune copie ne reste sur le téléphone. Sans réseau, le scan attend sur le téléphone, visible, puis part tout seul.
+
+## La lecture du papier
+
+Sur le téléphone, jamais ailleurs.
+
+- **Titre** : le texte le plus gros en haut de la page. Ce sera moins fiable sur un ticket de caisse.
+- **Date** : celle de la facture ou de l'achat.
+- Tout se corrige avant l'envoi. Le PDF contient le texte reconnu, pour pouvoir chercher dedans.
+
+## Les garanties
+
+- L'objet, la date d'achat et la durée (2 ans par défaut) ; la date de fin se calcule.
+- Une **tâche datée dans Nextcloud** prévient un mois avant la fin : elle se voit aussi dans Task Norris.
+
+## Ce que l'app ne fait pas
+
+- Aucun montant ni aucune TVA : les factures servent aux déclarations de TVA, mais l'app ne fait que les ranger.
+- Pas de notes de frais, pas de plusieurs pages, pas de retouche à la main de l'image.
+
+## Les étapes
+
+Un essai sur le téléphone du propriétaire à chaque étape, avant de passer à la suivante.
+
+1. Connexion Nextcloud, photo, recadrage, envoi au bon endroit. Le titre et la date se tapent.
+2. Lecture du titre et de la date, texte dans le PDF.
+3. Garanties et tâche de rappel, accueil complet.
+4. Recevoir un PDF « partagé » depuis FairScan ou une autre app, pour le nommer et le ranger.
+
+## Pistes techniques (vérifiées le 01/01/2027 dans le code de FairScan 2.5.0)
+
+- FairScan est sous **GPL-3.0**, compatible avec la licence de Scanface. Son module `imageprocessing` (Kotlin et OpenCV) redresse la page et nettoie l'image ; `app` contient la recherche de la page avec un modèle LiteRT, téléchargé à la fabrication depuis `pynicolas/fairscan-segmentation-model` (**vérifier la licence du modèle**). Code repris : garder les en-têtes, citer l'auteur dans « À propos » et le README.
+- Lecture du texte : FairScan emploie `tesseract4android`. Sa police invisible et sa façon d'ajouter le texte au PDF sont dans `AndroidPdfWriter.kt`.
+- FairScan appelé par une autre app (`SCAN_TO_PDF`) rend un PDF **sans texte reconnu**. Un PDF partagé à la main depuis FairScan en contient, si une langue y est installée.
+- Nextcloud : connexion par `kit-nextcloud`. Magnum P.A. range déjà des fichiers sans écraser (`nextcloud/Fichiers.kt`) ; Harry Popote crée des tâches (`NextcloudTasksClient.kt`).
