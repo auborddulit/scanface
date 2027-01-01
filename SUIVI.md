@@ -10,10 +10,10 @@
 - [ ] **Empreinte de la clé** : après la première publication, la noter dans `fabrication.yml`.
 - [ ] **Couleur de l'icône** (#3D7EFF) : fusionner son ajout dans le kit.
 - [ ] **Pack Mister Trait** : ajouter l'app dans son `sources.json`, une fois le vrai dessin fait.
-- [ ] **Étape 1** : connexion Nextcloud, photo, recadrage, envoi au bon endroit.
-- [ ] Étape 2 : lecture du titre et de la date, texte dans le PDF.
-- [ ] Étape 3 : garanties, tâche de rappel, accueil complet.
-- [ ] Étape 4 : recevoir un PDF partagé.
+- [ ] **Étape 1** : connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit.
+- [ ] Étape 2 : photo et recadrage.
+- [ ] Étape 3 : lecture du titre et de la date, texte dans le PDF.
+- [ ] Étape 4 : garanties, tâche de rappel, accueil complet.
 
 ## Décisions
 

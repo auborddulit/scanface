@@ -6,16 +6,25 @@ Décidé avec le propriétaire le 1er janvier 2027. Ce fichier fait foi pour ce 
 
 Ranger un papier administratif dans son Nextcloud avec le moins d'appuis possible : **ouvrir, photographier, envoyer**.
 
-- **Une seule page par scan.** Pour les documents de plusieurs pages, le propriétaire garde [FairScan](https://fairscan.org/).
+- **Une seule page par photo.** Pour les documents de plusieurs pages, le propriétaire garde [FairScan](https://fairscan.org/).
 - L'app fonctionne seule : elle a son propre appareil photo et ne dépend pas de FairScan.
 
 ## Les écrans
 
 Maquettes validées le 01/01/2027, dans [`maquettes/`](maquettes). La couleur d'accent y est un exemple.
 
-1. **Photo** (`1-photo.png`) : c'est l'écran d'ouverture. Le contour de la page est cherché en direct. Un appui prend la photo, puis la page est recadrée et redressée toute seule. Une maison mène à l'accueil, un éclair allume la lumière.
-2. **Vérifier** (`2-verifier-facture.png`, `2-verifier-garantie.png`) : où ranger, le titre et la date, puis « Envoyer ». L'adresse exacte du futur fichier est toujours affichée. « Reprendre la photo » recommence.
+1. **Photo** (`1-photo.png`) : c'est l'écran d'ouverture. Le contour de la page est cherché en direct. Un appui prend la photo, puis la page est recadrée et redressée toute seule. Une maison mène à l'accueil, un éclair allume la lumière, une feuille importe un PDF.
+2. **Vérifier** (`2-verifier-facture.png`, `2-verifier-garantie.png`) : où ranger, le titre et la date, puis « Envoyer ». L'adresse exacte du futur fichier est toujours affichée. « Reprendre la photo » recommence ; pour un PDF importé, c'est « Choisir un autre PDF ».
 3. **Accueil** (`3-accueil.png`) : les factures du mois, puis les garanties en cours, celles qui finissent bientôt en premier.
+
+## Importer un PDF
+
+Demandé par le propriétaire le 01/01/2027, pour une facture reçue par mail ou un document de plusieurs pages fait avec FairScan.
+
+- Deux chemins : le bouton de l'écran photo, et « Partager » vers Scanface (ou « Ouvrir avec ») depuis une autre app.
+- On arrive sur le même écran « Vérifier », avec le titre et la date proposés. S'il y a déjà du texte dans le PDF, c'est lui qui est lu ; sinon, la première page est lue comme une photo.
+- **Le PDF est envoyé tel quel**, quel que soit son nombre de pages : ni recadré, ni refabriqué. L'original n'est ni modifié ni effacé.
+- Un fichier qui n'est pas un PDF, un PDF protégé ou abîmé : un message clair, jamais un plantage.
 
 ## Où vont les fichiers
 
@@ -42,16 +51,16 @@ Sur le téléphone, jamais ailleurs.
 ## Ce que l'app ne fait pas
 
 - Aucun montant ni aucune TVA : les factures servent aux déclarations de TVA, mais l'app ne fait que les ranger.
-- Pas de notes de frais, pas de plusieurs pages, pas de retouche à la main de l'image.
+- Pas de notes de frais, pas de photo de plusieurs pages, pas de retouche à la main de l'image.
 
 ## Les étapes
 
 Un essai sur le téléphone du propriétaire à chaque étape, avant de passer à la suivante.
 
-1. Connexion Nextcloud, photo, recadrage, envoi au bon endroit. Le titre et la date se tapent.
-2. Lecture du titre et de la date, texte dans le PDF.
-3. Garanties et tâche de rappel, accueil complet.
-4. Recevoir un PDF « partagé » depuis FairScan ou une autre app, pour le nommer et le ranger.
+1. Connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit. Le titre et la date se tapent.
+2. Photo et recadrage.
+3. Lecture du titre et de la date, texte dans le PDF.
+4. Garanties et tâche de rappel, accueil complet.
 
 ## Pistes techniques (vérifiées le 01/01/2027 dans le code de FairScan 2.5.0)
 
