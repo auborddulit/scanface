@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +73,7 @@ import io.github.auborddulit.kit.KitTheme
 import io.github.auborddulit.kit.ModeTheme
 import io.github.auborddulit.scanface.papiers.Papier
 import io.github.auborddulit.scanface.photo.Viseur
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.fairscan.imageprocessing.Point
 import org.fairscan.imageprocessing.Quad
@@ -89,8 +91,6 @@ fun EcranPhoto(atelier: Atelier, bandeau: SnackbarHostState, reprend: Papier?, o
         val permission = rememberPermissionPhoto(atelier.reglages)
         var prise by remember { mutableStateOf(false) }
         val enCours = prise || atelier.scanEnCours
-        // La photo n'a pas pu être traitée : l'image en direct revient.
-        LaunchedEffect(atelier.scanEnCours) { if (!atelier.scanEnCours) viseur.figee = null }
 
         Column(Modifier.fillMaxSize().background(Kit.couleurs.fond).windowInsetsPadding(WindowInsets.safeDrawing)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -112,9 +112,10 @@ fun EcranPhoto(atelier: Atelier, bandeau: SnackbarHostState, reprend: Papier?, o
                     Declencheur(actif = viseur.pret && !enCours) {
                         prise = true
                         portee.launch {
-                            val photo = viseur.prendre()
-                            if (photo == null) viseur.figee = null
-                            atelier.scanner(photo, reprend)
+                            atelier.scanner(viseur.prendre(), reprend)
+                            // Réussie, la photo fait place à « Vérifier ». Sinon, l'image en direct revient ici.
+                            snapshotFlow { atelier.scanEnCours }.first { !it }
+                            viseur.figee = null
                             prise = false
                         }
                     }

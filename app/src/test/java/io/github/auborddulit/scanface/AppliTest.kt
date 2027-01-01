@@ -314,7 +314,7 @@ class AppliTest {
         regle.onNodeWithText(texte(R.string.vide_titre)).assertIsDisplayed() // l'accueil, par défaut
         assertArrayEquals(pdfDEssai("Photo 1"), faux.fichiers["Factures/2027-01/EDF 2027-01-15.pdf"])
         assertTrue(atelier.depot.papiers.value.isEmpty())
-        toucher(R.string.scanner)
+        regle.onNodeWithContentDescription(texte(R.string.scanner)).performClick()
         regle.onNodeWithContentDescription(texte(R.string.photo_prendre)).assertIsDisplayed()
     }
 
@@ -386,7 +386,7 @@ class AppliTest {
         regle.onNodeWithText(texte(R.string.photo)).performScrollTo().performClick()
         assertTrue(Reglages(app).photoApresEnvoi)
         regle.onNodeWithContentDescription("Retour").performClick()
-        toucher(R.string.scanner)
+        regle.onNodeWithContentDescription(texte(R.string.scanner)).performClick()
         photographier()
         taper("EDF")
         toucher(R.string.envoyer)
