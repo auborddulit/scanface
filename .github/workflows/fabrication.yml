@@ -27,8 +27,8 @@ jobs:
       fichier: Scanface.apk
       essais: testDebugUnitTest
       java: "21"
-      # Après la première publication, noter ici l'empreinte de la clé, affichée par « Vérifier la signature » :
-      # empreinte-certificat: "…"
+      # L'empreinte (publique) de la clé de signature : rien n'est publié avec une autre clé.
+      empreinte-certificat: "e8696fc3572af17d5bd0f8075996be8c2327992e49f75cbd9ffed7003c11ec0e"
     secrets:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
