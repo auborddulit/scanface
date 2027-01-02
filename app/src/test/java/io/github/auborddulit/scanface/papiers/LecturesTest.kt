@@ -6,6 +6,7 @@ import io.github.auborddulit.scanface.LecteurDEssai
 import io.github.auborddulit.scanface.LecteurDeTexteDEssai
 import io.github.auborddulit.scanface.page.PageScannee
 import io.github.auborddulit.scanface.page.PdfUnePage
+import io.github.auborddulit.scanface.page.TitreConnu
 import io.github.auborddulit.scanface.pdfDEssai
 import java.io.File
 import java.time.LocalDate
@@ -47,6 +48,26 @@ class LecturesTest {
         assertEquals(listOf(lu), Depot(lieu).papiers.value) // gardé si l'app se ferme
         lire(lu)
         assertEquals(1, texte.lectures) // jamais deux fois
+    }
+
+    @Test fun `les autres titres et l'entreprise restent si l'app se ferme`() {
+        texte.lignes = listOf("Merci pour votre achat", "Facture du 28/12/2026", "Gaz du Test, service clients", "gazdutest.fr")
+        val lu = lire(ajouter())
+        assertEquals(listOf("Facture Gaz du Test", "Gaz du Test", "Facture") to "gazdutest", lu.titresPossibles to lu.emetteur)
+        assertEquals(listOf(lu), Depot(lieu).papiers.value)
+        assertEquals(emptyList<String>() to null, lu.aRelire(aujourdhui).let { it.titresPossibles to it.emetteur })
+    }
+
+    @Test fun `les titres donnes se retiennent, le plus recent d'abord`() {
+        val memoire = File(lieu.parentFile, "titres.json")
+        val donnes = TitresDonnes(memoire)
+        val papier = ajouter { copy(titre = "Chauffage", emetteur = "gazdutest") }
+        for (p in listOf(papier, papier.copy(titre = "Eau", emetteur = null), papier.copy(titre = ""), papier.copy(titre = "chauffage"))) donnes.retenir(p)
+        val attendus = listOf(TitreConnu("chauffage", "gazdutest", 2), TitreConnu("Eau", null, 1))
+        assertEquals(attendus, donnes.tous)
+        assertEquals(attendus, TitresDonnes(memoire).tous)
+        memoire.writeText("abîmé")
+        assertEquals(emptyList<TitreConnu>(), TitresDonnes(memoire).tous)
     }
 
     @Test fun `un PDF importe reste tel quel, et son propre texte passe avant l'image`() {

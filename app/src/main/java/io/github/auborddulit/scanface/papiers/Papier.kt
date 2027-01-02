@@ -47,11 +47,20 @@ data class Papier(
     /** L'utilisateur a tapé le titre, ou la date : la lecture n'y touche plus. */
     val titreTape: Boolean = false,
     val dateTapee: Boolean = false,
+    /** Les titres que la lecture propose, celui qu'elle a choisi en premier. Vide s'il n'y a pas de choix à faire. */
+    val titresPossibles: List<String> = emptyList(),
+    /** L'entreprise reconnue sur le papier, en lettres seulement, pour retrouver ses titres. */
+    val emetteur: String? = null,
 ) {
     /** Le même papier, à lire de nouveau parce que son PDF change. Ce qui a été tapé reste. */
     fun aRelire(aujourdhui: LocalDate) = copy(
         titre = if (titreTape) titre else "", date = if (dateTapee) date else aujourdhui, lecture = Lecture.A_FAIRE, essaisDeLecture = 0,
+        titresPossibles = emptyList(), emetteur = null,
     )
+
+    /** Le même papier, avec ce que la lecture a pu trouver entre-temps dans [garde]. */
+    fun avecLectureDe(garde: Papier) =
+        copy(lecture = garde.lecture, essaisDeLecture = garde.essaisDeLecture, titresPossibles = garde.titresPossibles, emetteur = garde.emetteur)
 
     /** « Factures/2026-12 », selon la date du papier et non celle de l'envoi. « Factures » sans dossier du mois. */
     val dossierFinal: String get() = listOfNotNull(dossier.ifEmpty { null }, mois?.nom(date)).joinToString("/")

@@ -8,12 +8,19 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -22,6 +29,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.core.app.ApplicationProvider
 import io.github.auborddulit.kit.Accent
 import io.github.auborddulit.kit.Journal
@@ -41,6 +51,7 @@ import mockwebserver3.MockResponse
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -439,6 +450,76 @@ class AppliTest {
         photographier()
         regle.onNodeWithText("Garage Essai 2027-01-15.pdf").assertIsDisplayed()
         regle.onNodeWithText(texte(R.string.date_absente)).assertIsDisplayed()
+    }
+
+    private val factureSansNomLisible = listOf("Merci pour votre achat", "Facture du 28/12/2026", "Gaz du Test, service clients", "gazdutest.fr")
+
+    @Test fun `un autre titre se choisit d'un appui`() {
+        lecteurDeTexte.lignes = factureSansNomLisible
+        ouvrir(surPhoto = true)
+        photographier()
+        regle.onNodeWithText("Facture Gaz du Test 2026-12-28.pdf").assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.titres_possibles)).assertIsDisplayed()
+        regle.onNode(hasText("Gaz du Test") and isSelectable()).assertIsNotSelected().performClick().assertIsSelected()
+        regle.onNodeWithText("Gaz du Test 2026-12-28.pdf").assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.date_lue)).assertIsDisplayed() // c'est lui qui a choisi le titre
+        toucher(R.string.envoyer)
+        assertTrue("Factures/2026-12/Gaz du Test 2026-12-28.pdf" in faux.fichiers)
+    }
+
+    @Test fun `sans autre titre a proposer, la rangee n'apparait pas`() {
+        lecteurDeTexte.lignes = listOf("Eau du Test", "Le 28/12/2026")
+        ouvrir(surPhoto = true)
+        photographier()
+        regle.onNodeWithText(texte(R.string.titres_possibles)).assertDoesNotExist()
+    }
+
+    @Test fun `un titre donne revient pour la meme entreprise, jusqu'a la deconnexion`() {
+        lecteurDeTexte.lignes = factureSansNomLisible
+        val atelier = ouvrir(surPhoto = true)
+        regle.runOnIdle { atelier.reglages.choisirPhotoApresEnvoi(true) }
+        repeat(2) {
+            photographier()
+            regle.onNodeWithText("Facture Gaz du Test 2026-12-28.pdf").assertIsDisplayed()
+            regle.onNodeWithContentDescription(texte(R.string.titre)).performTextReplacement("Chauffage")
+            toucher(R.string.envoyer)
+            regle.waitForIdle()
+        }
+        photographier()
+        regle.onNodeWithText("Chauffage 2026-12-28.pdf").assertIsDisplayed()
+        val memoire = File(app.filesDir, "titres.json")
+        assertTrue(memoire.exists())
+        toucher(R.string.envoyer)
+        regle.onNodeWithContentDescription(texte(R.string.accueil)).performClick()
+        regle.onNodeWithContentDescription("Réglages").performClick()
+        regle.onNodeWithText("Se déconnecter").performClick()
+        regle.onAllNodesWithText("Se déconnecter")[1].performClick()
+        regle.waitForIdle()
+        assertFalse(memoire.exists())
+    }
+
+    @Test fun `l'apercu s'ouvre en grand, s'agrandit, et se referme sans rien perdre`() {
+        ouvrir(surPhoto = true)
+        photographier()
+        taper("À moi")
+        val grand = { regle.onNodeWithContentDescription(texte(R.string.apercu)) }
+        regle.onNodeWithContentDescription(texte(R.string.apercu_voir)).performClick()
+        grand().assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.apercu_aide)).assertIsDisplayed()
+        val avant = grand().fetchSemanticsNode().size
+        grand().performTouchInput { doubleClick() }
+        grand().performTouchInput { pinch(center - Offset(50f, 0f), center - Offset(200f, 0f), center + Offset(50f, 0f), center + Offset(200f, 0f)) }
+        grand().performTouchInput { swipeLeft() }
+        assertEquals(avant, grand().fetchSemanticsNode().size) // la page bouge, pas l'écran
+        regle.onNodeWithContentDescription(texte(R.string.apercu_fermer)).performClick()
+        grand().assertDoesNotExist()
+        regle.onNodeWithText("À moi 2027-01-15.pdf").assertIsDisplayed()
+
+        regle.onNodeWithContentDescription(texte(R.string.apercu_voir)).performClick()
+        regle.onNode(hasText(texte(R.string.photo_reprendre)) and hasAnyAncestor(isDialog())).performClick()
+        photographier()
+        grand().assertDoesNotExist()
+        regle.onNodeWithText("À moi 2027-01-15.pdf").assertIsDisplayed()
     }
 
     @Test fun `quitter une photo pas envoyee demande confirmation`() {

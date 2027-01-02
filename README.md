@@ -10,7 +10,7 @@ Un papier, une photo, et il est rangé dans ton Nextcloud.
 
 - Photographie un papier d'une page : l'app trouve la page, la redresse, blanchit le fond et en fait un PDF. Tout se passe sur le téléphone, la lecture du texte aussi.
 - Range aussi un PDF que tu as déjà : choisis-le dans l'app, ou partage-le vers Scanface depuis tes mails, FairScan ou une autre app.
-- Lit le papier, en français et en anglais, et propose le titre et la date : tu corriges s'il le faut. Le PDF d'une photo contient aussi le texte, pour y chercher un mot.
+- Lit le papier, en français et en anglais, et propose le titre et la date : tu corriges s'il le faut. Elle retient tes titres, sur le téléphone, pour les papiers suivants de la même entreprise. Le PDF d'une photo contient aussi le texte, pour y chercher un mot.
 - Il arrive dans `Factures/2027-01/Facture EDF 2027-01-12.pdf`. Les dossiers du mois se créent tout seuls ; tu peux t'en passer, ou changer la forme de leur nom.
 - Montre à l'accueil les factures du mois, les dernières garanties et les derniers autres papiers rangés. Touche-les pour ouvrir le PDF avec ton lecteur habituel.
 - N'écrase jamais un fichier : si le nom est déjà pris, le nouveau prend un numéro.
@@ -40,7 +40,7 @@ One paper, one photo, and it's filed in your Nextcloud.
 
 *Say hello to my little scan!*
 
-Photograph a one-page paper: the app finds the page, straightens it and makes a PDF, all on the phone. Or import a PDF, or share one from another app. The app reads the paper, in French and English, and suggests its title and date; correct them if needed. It lands in `Invoices/2027-01/Electricity bill 2027-01-12.pdf` on your Nextcloud. The home screen lists this month's invoices, the latest warranties and other papers; tap one to open it. Nothing is ever overwritten. Without a network, it waits on the phone and leaves on its own.
+Photograph a one-page paper: the app finds the page, straightens it and makes a PDF, all on the phone. Or import a PDF, or share one from another app. The app reads the paper, in French and English, and suggests its title and date; correct them if needed. It remembers your titles, on the phone, for the next papers from the same company. It lands in `Invoices/2027-01/Electricity bill 2027-01-12.pdf` on your Nextcloud. The home screen lists this month's invoices, the latest warranties and other papers; tap one to open it. Nothing is ever overwritten. Without a network, it waits on the phone and leaves on its own.
 
 Install: open the [latest release](https://github.com/auborddulit/scanface/releases/latest) on your phone (Android 10 or later, 64-bit) and tap `Scanface.apk`.
 

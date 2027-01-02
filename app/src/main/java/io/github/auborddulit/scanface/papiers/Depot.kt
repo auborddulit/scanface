@@ -9,6 +9,7 @@ import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONArray
 import org.json.JSONObject
 
 /**
@@ -122,6 +123,7 @@ class Depot(private val dossier: File) {
             j.getString("nomDOrigine"), j.getInt("pages"), Etat.valueOf(j.getString("etat")), j.getLong("cree"), j.optBoolean("envoiIncertain"),
             DossierMois.lire(if (j.has("mois")) j.getString("mois") else null), j.optBoolean("photo"), j.optBoolean("pageTrouvee", true),
             Lecture.valueOf(j.optString("lecture", Lecture.AUCUNE.name)), j.optInt("essaisDeLecture"), j.optBoolean("titreTape"), j.optBoolean("dateTapee"),
+            j.optJSONArray("titresPossibles")?.let { l -> List(l.length(), l::getString) }.orEmpty(), if (j.has("emetteur")) j.getString("emetteur") else null,
         )
     } catch (_: Exception) {
         null
@@ -130,7 +132,8 @@ class Depot(private val dossier: File) {
     private fun Papier.enJson() = JSONObject().put("titre", titre).put("date", date.toString()).put("dossier", dossier).put("bouton", bouton)
         .put("nomDOrigine", nomDOrigine).put("pages", pages).put("etat", etat.name).put("cree", cree).put("envoiIncertain", envoiIncertain).put("mois", mois.enCle())
         .put("photo", photo).put("pageTrouvee", pageTrouvee)
-        .put("lecture", lecture.name).put("essaisDeLecture", essaisDeLecture).put("titreTape", titreTape).put("dateTapee", dateTapee).toString()
+        .put("lecture", lecture.name).put("essaisDeLecture", essaisDeLecture).put("titreTape", titreTape).put("dateTapee", dateTapee)
+        .put("titresPossibles", JSONArray(titresPossibles)).putOpt("emetteur", emetteur).toString()
 
     private companion object {
         const val PROVISOIRE = ".provisoire"
