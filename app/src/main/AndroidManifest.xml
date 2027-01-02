@@ -7,6 +7,14 @@
         android:required="false" />
     <uses-permission android:name="android.permission.CAMERA" />
 
+    <!-- Pour savoir quelles apps ouvrent un PDF : celui qu'on touche sur l'accueil. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/pdf" android:scheme="content" />
+        </intent>
+    </queries>
+
     <!-- INTERNET vient de kit-nextcloud : seulement vers le Nextcloud de l'utilisateur. Les autres (état du réseau,
          redémarrage) viennent de WorkManager, pour envoyer un papier en attente dès que le réseau revient.
          Rien ne part dans les sauvegardes d'Android : ni le compte, ni les papiers. -->
@@ -43,5 +51,16 @@
                 <data android:scheme="content" android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
+
+        <!-- Prête au lecteur du téléphone le PDF touché sur l'accueil, et rien d'autre. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fichiers"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/fichiers" />
+        </provider>
     </application>
 </manifest>

@@ -46,6 +46,8 @@ class Expediteur(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /** Finit de lire un papier photographié : le texte doit être dans son PDF avant qu'il parte. */
     private val lire: suspend (id: String) -> Unit = {},
+    /** Un papier est arrivé, même si l'app est fermée. */
+    private val onArrivee: (Arrivee) -> Unit = {},
 ) {
     private val tournee = Mutex()
     private val arrivees = Channel<Arrivee>(Channel.CONFLATED)
@@ -168,7 +170,9 @@ class Expediteur(
                 is Resultat.Reussi -> {
                     depot.retirer(papier.id)
                     _pannes.value -= papier.id
-                    arrivees.trySend(Arrivee(papier, r.valeur))
+                    val arrivee = Arrivee(papier, r.valeur)
+                    onArrivee(arrivee)
+                    arrivees.trySend(arrivee)
                     null
                 }
             }

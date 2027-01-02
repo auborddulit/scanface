@@ -94,6 +94,17 @@ class FichiersTest {
         assertTrue((faux.methodes - setOf("PROPFIND", "MKCOL", "PUT", "GET")).isEmpty())
     }
 
+    @Test fun `un papier se recupere en entier, ou pas du tout`() {
+        faux.deposer("Factures/2027-01/$NOM", pdfDEssai())
+        val vers = File(dossier.root, "copie.pdf")
+        assertEquals(Resultat.Reussi(Unit), fichiers.telecharger(faux.compte, "Factures/2027-01", NOM, vers))
+        assertArrayEquals(pdfDEssai(), vers.readBytes())
+        assertEquals(Resultat.Rate(Panne.ABSENT), fichiers.telecharger(faux.compte, "Factures", NOM, vers))
+        assertFalse(vers.exists())
+        assertEquals(Resultat.Rate(Panne.TELEPHONE_PLEIN), fichiers.telecharger(faux.compte, "Factures/2027-01", NOM, File(vers, "impossible.pdf")))
+        assertEquals(Resultat.Rate(Panne.AUTRE), fichiers.telecharger(faux.compte, "Factures", "../ailleurs.pdf", vers))
+    }
+
     @Test fun `un nom ne fait pas sortir du dossier choisi`() {
         assertEquals(Resultat.Rate(Panne.AUTRE), ranger(ou = "Factures/../Prive"))
         assertEquals(Resultat.Rate(Panne.AUTRE), ranger(nom = "../ailleurs.pdf"))
