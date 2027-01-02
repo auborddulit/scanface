@@ -14,7 +14,7 @@
 - [ ] **Étape 2** : photo et recadrage. Codée le 01/01/2027, avec l'accord du propriétaire ; reste son essai sur le téléphone : l'appareil photo et le modèle n'ont jamais tourné sur un vrai téléphone.
 - [ ] **Étape 3** : lecture du titre et de la date, texte dans le PDF. Publiée (0.1.20) le 01/01/2027, avec l'accord du propriétaire (il essaiera l'étape 2 plus tard) ; reste son essai sur le téléphone : Tesseract n'a jamais tourné sur un vrai téléphone.
 - [ ] **Étape 4** : accueil complet, ouverture d'un papier rangé. Publiée (0.1.23) le 02/01/2027, avec l'accord du propriétaire ; reste son essai sur le téléphone, avec son vrai Nextcloud et son lecteur de PDF. C'est la dernière étape prévue.
-- [ ] **Premier retour du propriétaire** (02/01/2027) : titre souvent faux sur les factures à logo, et envie de voir la page en grand. Codé le 02/01/2027 ; reste son essai sur ses vrais papiers.
+- [ ] **Premier retour du propriétaire** (02/01/2027) : titre souvent faux sur les factures à logo, et envie de voir la page en grand. Publié (0.1.25) le 02/01/2027, puis fond blanc des papiers en couleur ; reste son essai sur ses vrais papiers.
 
 ## Décisions
 
@@ -75,7 +75,8 @@
 - Un titre retenu s'impose seulement pour la même entreprise, s'il est écrit sur le papier ou a été donné deux fois ; sinon, il est juste proposé. Un titre avec un mois ou une année n'est pas repris. Il est retenu quand le papier est arrivé, pas avant.
 - « Lu aussi sur le papier » (maquette) est devenu « Titres possibles » : certains viennent de la mémoire, pas du papier. La pastille choisie est celle du kit, en bleu plein.
 - L'aperçu en grand est posé par-dessus « Vérifier » : rien de ce qui est tapé ne bouge.
-- Remarqué, pas changé : un papier qui a de la couleur garde aussi ses ombres ; seul un papier gris est vraiment blanchi (c'est le fonctionnement de FairScan).
+- Fond blanc pour les papiers en couleur (demandé par le propriétaire, 02/01/2027) : FairScan n'enlève les ombres que des pages grises. `page/.../Blanchir.kt` s'en charge, sans modifier le code de FairScan. Une ombre a un bord flou, un aplat imprimé un bord net. Un papier bleu très pâle ou crème devient blanc : rien ne le distingue d'un papier blanc sous une lumière bleue ou jaune.
+- Limite connue : un morceau de page sombre, séparé du reste par une bande de couleur, peut rester un peu gris.
 
 ## À signaler au kit
 

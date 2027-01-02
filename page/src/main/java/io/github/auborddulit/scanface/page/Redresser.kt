@@ -9,6 +9,7 @@ import org.fairscan.imageprocessing.Quad
 import org.fairscan.imageprocessing.autoColorMode
 import org.fairscan.imageprocessing.detectDocumentQuad
 import org.fairscan.imageprocessing.encodeJpeg
+import org.fairscan.imageprocessing.enhanceCapturedImage
 import org.fairscan.imageprocessing.extractDocument
 import org.fairscan.imageprocessing.resizeForMaxPixels
 import org.fairscan.imageprocessing.rotate
@@ -54,7 +55,11 @@ object Redresser {
         } else {
             val contour = petit.scaledTo(masque.width, masque.height, bgr.width(), bgr.height())
             val couleurs = autoColorMode(bgr, masque, contour)
-            val page = extractDocument(bgr, contour, rotation, couleurs, couleurs, POINTS, optique)
+            val page = extractDocument(
+                bgr, contour, rotation, POINTS,
+                { if (couleurs == ColorMode.COLOR) Blanchir.page(it) else enhanceCapturedImage(it, couleurs, couleurs, POINTS) },
+                optique,
+            )
             // FairScan rend une page grise sur trois couches identiques : une seule suffit, et pèse moins lourd.
             if (couleurs == ColorMode.GRAYSCALE) Imgproc.cvtColor(page, page, Imgproc.COLOR_BGR2GRAY)
             page
