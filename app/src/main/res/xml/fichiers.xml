@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ce que l'app peut prêter au lecteur de PDF du téléphone : seulement le papier qu'on vient d'ouvrir depuis l'accueil. -->
+<paths>
+    <cache-path name="ouverts" path="ouverts/" />
+</paths>

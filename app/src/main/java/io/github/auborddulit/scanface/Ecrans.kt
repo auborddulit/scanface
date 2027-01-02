@@ -39,6 +39,8 @@ import io.github.auborddulit.kit.FicheAPropos
 import io.github.auborddulit.kit.Kit
 import io.github.auborddulit.kit.montrer
 import io.github.auborddulit.kit.nextcloud.EcranConnexionNextcloud
+import io.github.auborddulit.scanface.nextcloud.Panne
+import io.github.auborddulit.scanface.nextcloud.Resultat
 import io.github.auborddulit.scanface.papiers.Etat
 import io.github.auborddulit.scanface.papiers.Papier
 import io.github.auborddulit.scanface.papiers.Refus
@@ -70,6 +72,7 @@ enum class Ecran(val avant: Ecran?) { ACCUEIL(null), PHOTO(ACCUEIL), REGLAGES(AC
 @Composable
 fun Appli(atelier: Atelier) {
     val textes = LocalResources.current
+    val contexte = LocalContext.current
     val portee = rememberCoroutineScope()
     val bandeau = remember { SnackbarHostState() }
     var ecran by rememberSaveable { mutableStateOf(Ecran.PHOTO) }
@@ -180,6 +183,21 @@ fun Appli(atelier: Atelier) {
                     accueil -> EcranAccueil(
                         atelier,
                         onReglages = { ecran = Ecran.REGLAGES },
+                        onOuvrir = { papier ->
+                            val message = when (val r = atelier.prendre(papier)) {
+                                null -> null
+                                is Resultat.Reussi -> if (LecteurDuTelephone.ouvrir(contexte, r.valeur)) null else R.string.ouvrir_sans_lecteur
+                                is Resultat.Rate -> {
+                                    atelier.ranges.signaler() // l'accueil se relit : le papier a pu partir, ou la connexion être à refaire
+                                    when (r.panne) {
+                                        Panne.ABSENT -> R.string.ouvrir_absent
+                                        Panne.TELEPHONE_PLEIN -> R.string.refus_place
+                                        else -> R.string.ouvrir_rate
+                                    }
+                                }
+                            }
+                            if (message != null) portee.launch { bandeau.montrer(textes.getString(message), long = true) }
+                        },
                         onReconnecter = { reconnexion = true; atelier.pilote.demarrer(compte.serveur) },
                         onCorriger = { id ->
                             if (atelier.expediteur.mettreDeCote(id)) corrige = id

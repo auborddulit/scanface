@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        atelier.envoyer()
+        atelier.revenir()
     }
 
     /** Un PDF arrivé par « Partager » ou « Ouvrir avec ». */

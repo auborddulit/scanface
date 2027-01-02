@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -81,13 +82,13 @@ class AppliTest {
     private val lecteurDeTexte = LecteurDeTexteDEssai()
 
     /** Ouvre l'app. Elle s'ouvre sur la photo ; [surPhoto] faux : on touche aussitôt la maison, pour être à l'accueil. */
-    private fun ouvrir(connecte: Boolean = true, surPhoto: Boolean = false, permise: Boolean = true, io: CoroutineDispatcher = Dispatchers.Unconfined): Atelier {
+    private fun ouvrir(connecte: Boolean = true, surPhoto: Boolean = false, permise: Boolean = true, io: CoroutineDispatcher = Dispatchers.Unconfined, jour: LocalDate = LocalDate.of(2027, 1, 15)): Atelier {
         if (permise) shadowOf(app).grantPermissions(Manifest.permission.CAMERA)
         val coffre = Coffre(RangementDEssai(), ChiffreDEssai())
         if (connecte) coffre.garderCompte(faux.compte)
         val atelier = Atelier(
             app, coffre = coffre, http = faux.http(), fichiers = Fichiers(Dav(faux.client())), lecteur = LecteurDEssai,
-            io = io, planifier = { planifies++ }, aujourdhui = { LocalDate.of(2027, 1, 15) },
+            io = io, planifier = { planifies++ }, aujourdhui = { jour },
             numeriseur = numeriseur, appareil = appareil, texte = lecteurDeTexte,
         )
         regle.setContent { KitTheme(atelier.reglages.theme, atelier.reglages.accent) { Appli(atelier) } }
@@ -116,7 +117,7 @@ class AppliTest {
         taper("Facture EDF", "28122026")
         regle.onNodeWithText("Factures / 2026-12 /").assertIsDisplayed()
         regle.onNodeWithText("Facture EDF 2026-12-28.pdf").assertIsDisplayed()
-        assertTrue(faux.recues.isEmpty()) // rien ne part avant « Envoyer »
+        assertEquals(setOf("PROPFIND"), faux.methodes) // l'accueil a regardé, mais rien ne part avant « Envoyer »
         regle.onNodeWithText(texte(R.string.envoyer)).performClick()
         regle.onNodeWithText(texte(R.string.arrive, "Facture EDF", "Factures / 2026-12")).assertIsDisplayed()
         assertArrayEquals(pdfDEssai(pages = 3), faux.fichiers["Factures/2026-12/Facture EDF 2026-12-28.pdf"])
@@ -164,14 +165,15 @@ class AppliTest {
         taper("EDF")
         regle.onNodeWithText(texte(R.string.envoyer)).performClick()
         regle.onNodeWithText(texte(R.string.en_attente)).assertIsDisplayed()
-        regle.onNodeWithText(texte(R.string.ligne_attente, "Factures / 2027-01", texte(R.string.raison_serveur))).assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.ligne_papier, "Factures / 2027-01", texte(R.string.raison_serveur))).assertIsDisplayed()
 
         regle.onNodeWithText("EDF").performClick()
         regle.onNodeWithText(texte(R.string.corriger)).performClick()
         regle.onNodeWithContentDescription(texte(R.string.titre)).performTextReplacement("Eau")
         faux.auLieuDeRanger = null
         regle.onNodeWithText(texte(R.string.envoyer)).performClick()
-        regle.onNodeWithText(texte(R.string.vide_titre)).assertIsDisplayed()
+        regle.onNodeWithText("Eau").assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.en_attente)).assertDoesNotExist()
         assertEquals(listOf("Factures/2027-01/Eau 2027-01-15.pdf"), faux.fichiers.keys.filter { it.endsWith(".pdf") })
     }
 
@@ -315,7 +317,8 @@ class AppliTest {
         taper("EDF")
         toucher(R.string.envoyer)
         regle.onNodeWithText(texte(R.string.arrive, "EDF", "Factures / 2027-01")).assertIsDisplayed()
-        regle.onNodeWithText(texte(R.string.vide_titre)).assertIsDisplayed() // l'accueil, par défaut
+        regle.onNodeWithText("Factures de janvier 2027").assertIsDisplayed() // l'accueil, par défaut : le papier y est déjà
+        regle.onNodeWithText("EDF").assertIsDisplayed()
         assertArrayEquals(pdfDEssai("Photo 1"), faux.fichiers["Factures/2027-01/EDF 2027-01-15.pdf"])
         assertTrue(atelier.depot.papiers.value.isEmpty())
         regle.onNodeWithContentDescription(texte(R.string.scanner)).performClick()
@@ -521,6 +524,100 @@ class AppliTest {
         regle.onNodeWithText(texte(R.string.autre_pdf)).assertIsDisplayed()
         regle.onNodeWithContentDescription("Retour").performClick() // l'original existe ailleurs : pas de question
         assertTrue(atelier.depot.papiers.value.isEmpty())
+    }
+
+    @Test fun `l'accueil montre les papiers du Nextcloud`() {
+        for (c in listOf("Factures/2027-01/Facture EDF 2027-01-12.pdf", "Factures/2026-12/Vieille 2026-12-28.pdf", "Garanties/2026-12/Lave-linge 2026-12-28.pdf", "Maison/Travaux/"))
+            faux.deposer(c)
+        val atelier = ouvrir()
+        regle.onNodeWithText("Factures de janvier 2027").assertIsDisplayed()
+        regle.onNodeWithText("Facture EDF").assertIsDisplayed()
+        regle.onNodeWithText("12 janvier").assertIsDisplayed()
+        regle.onNodeWithText("Vieille").assertDoesNotExist()
+        regle.onNodeWithText("28 décembre 2026").assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.autres_derniers)).assertDoesNotExist()
+
+        atelier.recevoir()
+        taper("Devis toiture", "09012027")
+        regle.onNodeWithText(texte(R.string.autre)).performClick()
+        regle.onNodeWithText("Maison").performClick()
+        regle.onNodeWithText("Travaux").performClick()
+        regle.onNodeWithText(texte(R.string.ranger_ici, "Travaux")).performClick()
+        toucher(R.string.envoyer)
+        regle.onNodeWithText(texte(R.string.autres_derniers)).assertIsDisplayed()
+        regle.onNodeWithText("Maison / Travaux / 2027-01 · 9 janvier").assertIsDisplayed()
+    }
+
+    @Test fun `un mois sans facture le dit, avec le bon article`() {
+        faux.deposer("Garanties/2027-01/Bouilloire 2027-01-02.pdf")
+        ouvrir(jour = LocalDate.of(2027, 4, 1))
+        regle.onNodeWithText("Factures d'avril 2027").assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.factures_aucune)).assertIsDisplayed()
+    }
+
+    @Test fun `sans serveur, l'accueil montre la derniere liste et le dit`() {
+        faux.deposer("Factures/2027-01/Facture EDF 2027-01-12.pdf")
+        val atelier = ouvrir()
+        regle.onNodeWithText("Facture EDF").assertIsDisplayed()
+        faux.close()
+        regle.runOnIdle { atelier.revenir() }
+        regle.onNodeWithText(texte(R.string.liste_serveur), substring = true).assertIsDisplayed()
+        regle.onNodeWithText("Facture EDF").assertIsDisplayed()
+    }
+
+    private fun installer(paquet: String) {
+        val lecteur = ComponentName(paquet, "$paquet.Lecteur")
+        shadowOf(app.packageManager).addActivityIfNotPresent(lecteur)
+        shadowOf(app.packageManager).addIntentFilterForActivity(
+            lecteur, IntentFilter(Intent.ACTION_VIEW).apply { addCategory(Intent.CATEGORY_DEFAULT); addDataScheme("content"); addDataType("application/pdf") },
+        )
+    }
+
+    private fun demande(): Intent? = shadowOf(app).nextStartedActivity
+    private fun copies() = LecteurDuTelephone.dossier(app).list().orEmpty().toList()
+
+    @Test fun `toucher un papier l'ouvre dans le lecteur de PDF, et la copie s'efface au retour`() {
+        faux.deposer("Factures/2027-01/Facture EDF 2027-01-12.pdf", pdfDEssai())
+        val atelier = ouvrir()
+        // Scanface sait recevoir un PDF, mais ne se propose pas elle-même.
+        regle.onNodeWithText("Facture EDF").performClick()
+        regle.onNodeWithText(texte(R.string.ouvrir_sans_lecteur)).assertIsDisplayed()
+        assertNull(demande())
+
+        installer("lecteur.un")
+        regle.onNodeWithText("Facture EDF").performClick()
+        regle.waitForIdle()
+        val ouvert = demande()!!
+        assertEquals("lecteur.un", ouvert.component!!.packageName)
+        assertEquals(Intent.FLAG_GRANT_READ_URI_PERMISSION, ouvert.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+        assertEquals("content://${app.packageName}.fichiers/ouverts/Facture EDF 2027-01-12.pdf", Uri.decode(ouvert.dataString))
+        assertEquals(listOf("Facture EDF 2027-01-12.pdf"), copies())
+        assertArrayEquals(pdfDEssai(), File(LecteurDuTelephone.dossier(app), copies().single()).readBytes())
+
+        regle.runOnIdle { atelier.revenir() }
+        assertTrue(copies().isEmpty())
+        assertArrayEquals(pdfDEssai(), faux.fichiers["Factures/2027-01/Facture EDF 2027-01-12.pdf"])
+
+        installer("lecteur.deux") // deux lecteurs, aucun choisi d'habitude : Android demande, sans proposer Scanface
+        regle.onNodeWithText("Facture EDF").performClick()
+        regle.waitForIdle()
+        val choix = demande()!!
+        if (choix.action == Intent.ACTION_CHOOSER) {
+            assertEquals(MainActivity::class.java.name, (choix.getParcelableArrayExtra(Intent.EXTRA_EXCLUDE_COMPONENTS)!!.single() as ComponentName).className)
+        } else {
+            assertNotEquals(app.packageName, choix.component!!.packageName)
+        }
+    }
+
+    @Test fun `un papier disparu du Nextcloud le dit, et quitte l'accueil`() {
+        faux.deposer("Factures/2027-01/Facture EDF 2027-01-12.pdf")
+        ouvrir()
+        regle.onNodeWithText("Facture EDF").assertIsDisplayed()
+        faux.fichiers.remove("Factures/2027-01/Facture EDF 2027-01-12.pdf")
+        regle.onNodeWithText("Facture EDF").performClick()
+        regle.onNodeWithText(texte(R.string.ouvrir_absent)).assertIsDisplayed()
+        regle.onNodeWithText("Facture EDF").assertDoesNotExist()
+        assertTrue(copies().isEmpty())
     }
 
     @Test fun `les reglages se retrouvent`() {

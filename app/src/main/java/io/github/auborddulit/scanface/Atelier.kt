@@ -27,6 +27,8 @@ import io.github.auborddulit.scanface.papiers.LecteurPdf
 import io.github.auborddulit.scanface.papiers.Lecture
 import io.github.auborddulit.scanface.papiers.Lectures
 import io.github.auborddulit.scanface.papiers.Papier
+import io.github.auborddulit.scanface.papiers.Range
+import io.github.auborddulit.scanface.papiers.Ranges
 import io.github.auborddulit.scanface.papiers.Refus
 import io.github.auborddulit.scanface.photo.AppareilCameraX
 import io.github.auborddulit.scanface.photo.AppareilPhoto
@@ -69,7 +71,10 @@ class Atelier(
     val depot = Depot(File(contexte.filesDir, "papiers"))
     val pilote = PiloteConnexion(coffre, http, portee, unSeulCompte = true, io = io)
     private val lectures = Lectures(depot, lecteur, texte, aujourdhui, io)
-    val expediteur = Expediteur(depot, fichiers, { pilote.compte }, io, lectures::lire)
+    val ranges = Ranges(File(contexte.filesDir, "accueil.json"), fichiers, { pilote.compte }, aujourdhui, io)
+    val expediteur = Expediteur(depot, fichiers, { pilote.compte }, io, lectures::lire) { arrivee ->
+        ranges.noter(Range(arrivee.papier.dossierFinal, arrivee.nom), ailleurs = arrivee.papier.bouton !in setOf(Bouton.FACTURES, Bouton.GARANTIES))
+    }
 
     private val refus = Channel<Refus>(Channel.CONFLATED)
 
@@ -84,6 +89,10 @@ class Atelier(
     var scanEnCours by mutableStateOf(false)
         private set
 
+    /** Le papier de l'accueil en train d'être pris dans le Nextcloud, pour l'ouvrir. */
+    var ouverture by mutableStateOf<Range?>(null)
+        private set
+
     init {
         // Chaque papier qui arrive est lu ; et, à l'ouverture, celui qui ne l'avait pas été jusqu'au bout.
         portee.launch {
@@ -91,13 +100,58 @@ class Atelier(
         }
         // Connexion faite ou refaite : ce qui attendait peut partir.
         portee.launch {
+            var avant = pilote.compte
             pilote.comptes.drop(1).collect {
-                if (it.isNotEmpty()) {
+                val compte = it.firstOrNull()
+                if (compte == null || avant?.memeCompte(compte) == false) {
+                    ranges.oublier()
+                    withContext(io) { effacerLesOuverts() }
+                }
+                avant = compte ?: avant
+                if (compte != null) {
                     expediteur.connexionRefaite()
+                    ranges.signaler()
                     envoyer()
                 }
             }
         }
+    }
+
+    /** Relit dans le Nextcloud ce que montre l'accueil. */
+    suspend fun revoir() {
+        val dossiers = reglages.boutons.associate { it.id to it.dossier }
+        ranges.revoir(dossiers.getValue(Bouton.FACTURES), dossiers.getValue(Bouton.GARANTIES))
+    }
+
+    /** Prend un papier rangé dans le Nextcloud, pour le lecteur de PDF du téléphone. Null si un autre est déjà en route. */
+    suspend fun prendre(papier: Range): Resultat<File>? {
+        if (ouverture != null) return null
+        ouverture = papier
+        try {
+            return withContext(io) {
+                effacerLesOuverts()
+                val ident = pilote.compte ?: return@withContext Resultat.Rate(Panne.IDENTIFIANTS_REFUSES)
+                val copie = File(LecteurDuTelephone.dossier(contexte).apply { mkdirs() }, papier.nom)
+                when (val r = fichiers.telecharger(ident, papier.dossier, papier.nom, copie)) {
+                    is Resultat.Rate -> r
+                    is Resultat.Reussi -> Resultat.Reussi(copie)
+                }
+            }
+        } finally {
+            ouverture = null
+        }
+    }
+
+    private fun effacerLesOuverts() {
+        LecteurDuTelephone.dossier(contexte).deleteRecursively()
+    }
+
+    /** L'app revient à l'écran : ce qui attend part, la copie du papier ouvert s'efface, et l'accueil se relit. */
+    fun revenir() {
+        envoyer()
+        // Sur-le-champ : plus tard, ce serait peut-être la copie suivante.
+        if (ouverture == null) effacerLesOuverts()
+        ranges.signaler()
     }
 
     /** Garde ce qui est tapé sur « Vérifier » pendant qu'on refait la photo. Un téléphone plein n'y change rien : le papier, lui, est déjà écrit. */

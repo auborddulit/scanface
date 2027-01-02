@@ -1,6 +1,7 @@
 package io.github.auborddulit.scanface.papiers
 
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -32,6 +33,17 @@ data class DossierMois(val forme: FormeMois, val langue: String) {
             if (cle != null && cle.isEmpty()) return null
             val forme = FormeMois.entries.firstOrNull { it.cle == cle?.substringBefore(':') } ?: return DEFAUT
             return DossierMois(forme, cle.orEmpty().substringAfter(':', "en"))
+        }
+
+        private val LANGUES = listOf("fr", "en")
+        private val ANNEE = Regex("(?<!\\d)\\d{4}(?!\\d)")
+
+        /** Le mois que nomme un dossier, sous n'importe laquelle des formes : « 2027-01 », « janvier 2027 »… Null pour un autre dossier. */
+        fun moisDe(dossier: String): YearMonth? {
+            val annee = ANNEE.find(dossier)?.value?.toInt() ?: return null
+            return (1..12).map { YearMonth.of(annee, it) }.firstOrNull { mois ->
+                FormeMois.entries.any { f -> LANGUES.any { f.ecrire(mois.atDay(1), it).equals(dossier, ignoreCase = true) } }
+            }
         }
     }
 }

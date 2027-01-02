@@ -30,6 +30,12 @@ enum class Panne {
 
     /** Le serveur n'accepte pas un fichier aussi gros. */
     TROP_GROS,
+
+    /** Le fichier demandé n'est plus là. */
+    ABSENT,
+
+    /** Le fichier reçu ne tient pas sur le téléphone. */
+    TELEPHONE_PLEIN,
     AUTRE,
 }
 

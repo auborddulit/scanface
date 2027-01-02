@@ -2,12 +2,16 @@ package io.github.auborddulit.scanface.nextcloud
 
 import io.github.auborddulit.kit.nextcloud.Identifiants
 import java.io.File
+import java.io.IOException
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+
+/** Ce que contient un dossier : les noms de ses dossiers et de ses PDF, sans ce qui est caché. */
+class Contenu(val dossiers: List<String>, val pdf: List<String>)
 
 /**
  * Les fichiers du Nextcloud, par WebDAV. L'app y crée des dossiers et y ajoute des fichiers ; elle ne
@@ -23,6 +27,54 @@ class Fichiers(private val dav: Dav = Dav()) {
         proprietes(ident, ici, 1)?.filter { it.dossier && it.chemin.size > ici.chemin().size }
             ?.map { it.chemin.last() }?.filterNot { it.startsWith(".") }?.sortedWith(String.CASE_INSENSITIVE_ORDER)
             ?: throw EchecDav(Panne.AUTRE)
+    }
+
+    /** Les dossiers et les PDF que contient [dossier]. Un dossier qui n'existe pas encore est vide. */
+    fun contenu(ident: Identifiants, dossier: String): Resultat<Contenu> = tenter {
+        val ici = adresse(ident, morceaux(dossier), dossier = true)
+        val (dossiers, autres) = proprietes(ident, ici, 1).orEmpty().filter { it.chemin.size > ici.chemin().size && !it.chemin.last().startsWith(".") }
+            .partition { it.dossier }
+        Contenu(dossiers.map { it.chemin.last() }, autres.map { it.chemin.last() }.filter { it.endsWith(".pdf", ignoreCase = true) })
+    }
+
+    /** Vrai si le fichier [nom] est toujours dans [dossier]. */
+    fun existe(ident: Identifiants, dossier: String, nom: String): Resultat<Boolean> = tenter {
+        proprietes(ident, adresse(ident, morceaux(dossier) + nom, dossier = false), 0) != null
+    }
+
+    /** Copie le fichier [nom] de [dossier] dans [vers], en entier ou pas du tout. */
+    fun telecharger(ident: Identifiants, dossier: String, nom: String, vers: File): Resultat<Unit> = tenter {
+        var entier = false
+        try {
+            dav.demander(ident, "GET", adresse(ident, morceaux(dossier) + nom, dossier = false)) { r, _ ->
+                if (r.code == 404) throw EchecDav(Panne.ABSENT)
+                if (r.code != 200) throw EchecDav(Panne.AUTRE)
+                copier(r, vers)
+            }
+            entier = true
+        } finally {
+            if (!entier) vers.delete()
+        }
+    }
+
+    /** Une lecture qui rate vient du réseau, une écriture qui rate vient du téléphone. */
+    private fun copier(r: Response, vers: File) {
+        val source = r.body.byteStream()
+        val tampon = ByteArray(64 * 1024)
+        val sortie = surLeTelephone { vers.outputStream() }
+        sortie.use {
+            while (true) {
+                val lus = source.read(tampon)
+                if (lus < 0) break
+                surLeTelephone { sortie.write(tampon, 0, lus) }
+            }
+        }
+    }
+
+    private fun <T> surLeTelephone(ecrire: () -> T): T = try {
+        ecrire()
+    } catch (_: IOException) {
+        throw EchecDav(Panne.TELEPHONE_PLEIN)
     }
 
     /**

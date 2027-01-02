@@ -12,8 +12,9 @@ Un papier, une photo, et il est rangé dans ton Nextcloud.
 - Range aussi un PDF que tu as déjà : choisis-le dans l'app, ou partage-le vers Scanface depuis tes mails, FairScan ou une autre app.
 - Lit le papier, en français et en anglais, et propose le titre et la date : tu corriges s'il le faut. Le PDF d'une photo contient aussi le texte, pour y chercher un mot.
 - Il arrive dans `Factures/2027-01/Facture EDF 2027-01-12.pdf`. Les dossiers du mois se créent tout seuls ; tu peux t'en passer, ou changer la forme de leur nom.
+- Montre à l'accueil les factures du mois, les dernières garanties et les derniers autres papiers rangés. Touche-les pour ouvrir le PDF avec ton lecteur habituel.
 - N'écrase jamais un fichier : si le nom est déjà pris, le nouveau prend un numéro.
-- Sans réseau, le PDF attend sur le téléphone, puis part tout seul. Une fois arrivé, aucune copie ne reste sur le téléphone.
+- Sans réseau, le PDF attend sur le téléphone, puis part tout seul. Une fois arrivé, aucune copie ne reste sur le téléphone ; celle d'un papier que tu ouvres est effacée à ton retour dans l'app.
 
 Il te faut un serveur [Nextcloud](https://nextcloud.com/), en `https://`.
 
@@ -23,7 +24,7 @@ Sur le téléphone (Android 10 ou plus récent, processeur 64 bits), ouvre la [d
 
 ## Vie privée
 
-L'app se connecte à **ton Nextcloud, et à rien d'autre** : pour te connecter, voir tes dossiers et y ranger tes papiers. Elle n'y supprime et n'y remplace jamais rien. Ton mot de passe reste sur la page de ton serveur : l'app reçoit un mot de passe d'application, gardé chiffré par le téléphone. L'appareil photo ne sert que sur l'écran de photo, et tu peux le refuser : il reste l'import de PDF. Pas de pistage, pas de publicité, aucun service Google.
+L'app se connecte à **ton Nextcloud, et à rien d'autre** : pour te connecter, voir tes dossiers, y ranger tes papiers, et montrer ou ouvrir ceux qui y sont. Elle n'y supprime et n'y remplace jamais rien. Ton mot de passe reste sur la page de ton serveur : l'app reçoit un mot de passe d'application, gardé chiffré par le téléphone. L'appareil photo ne sert que sur l'écran de photo, et tu peux le refuser : il reste l'import de PDF. Pas de pistage, pas de publicité, aucun service Google.
 
 ## Licence
 
@@ -39,7 +40,7 @@ One paper, one photo, and it's filed in your Nextcloud.
 
 *Say hello to my little scan!*
 
-Photograph a one-page paper: the app finds the page, straightens it and makes a PDF, all on the phone. Or import a PDF, or share one from another app. The app reads the paper, in French and English, and suggests its title and date; correct them if needed. It lands in `Invoices/2027-01/Electricity bill 2027-01-12.pdf` on your Nextcloud. Nothing is ever overwritten. Without a network, it waits on the phone and leaves on its own.
+Photograph a one-page paper: the app finds the page, straightens it and makes a PDF, all on the phone. Or import a PDF, or share one from another app. The app reads the paper, in French and English, and suggests its title and date; correct them if needed. It lands in `Invoices/2027-01/Electricity bill 2027-01-12.pdf` on your Nextcloud. The home screen lists this month's invoices, the latest warranties and other papers; tap one to open it. Nothing is ever overwritten. Without a network, it waits on the phone and leaves on its own.
 
 Install: open the [latest release](https://github.com/auborddulit/scanface/releases/latest) on your phone (Android 10 or later, 64-bit) and tap `Scanface.apk`.
 

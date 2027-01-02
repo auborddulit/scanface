@@ -12,9 +12,8 @@
 - [x] **Pack Mister Trait** : l'icône y est depuis le 01/01/2027.
 - [x] **Étape 1** : connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit. Publiée (0.1.12). Son essai avec le vrai Nextcloud du propriétaire n'a pas été raconté en détail.
 - [ ] **Étape 2** : photo et recadrage. Codée le 01/01/2027, avec l'accord du propriétaire ; reste son essai sur le téléphone : l'appareil photo et le modèle n'ont jamais tourné sur un vrai téléphone.
-- [ ] **Étape 3** : lecture du titre et de la date, texte dans le PDF. Codée le 01/01/2027, avec l'accord du propriétaire (il essaiera l'étape 2 plus tard) ; reste son essai sur le téléphone : Tesseract n'a jamais tourné sur un vrai téléphone.
-- **Ne pas commencer l'étape 4 sans l'accord du propriétaire.**
-- [ ] Étape 4 : garanties, tâche de rappel, accueil complet.
+- [ ] **Étape 3** : lecture du titre et de la date, texte dans le PDF. Publiée (0.1.20) le 01/01/2027, avec l'accord du propriétaire (il essaiera l'étape 2 plus tard) ; reste son essai sur le téléphone : Tesseract n'a jamais tourné sur un vrai téléphone.
+- [ ] **Étape 4** : accueil complet, ouverture d'un papier rangé. Codée le 02/01/2027, avec l'accord du propriétaire ; reste son essai sur le téléphone, avec son vrai Nextcloud et son lecteur de PDF. C'est la dernière étape prévue.
 
 ## Décisions
 
@@ -26,6 +25,8 @@
 
 - 01/01/2027, étape 3 : lecture en français et en anglais seulement, langues livrées dans l'app. Une date non trouvée est celle du jour, avec un contour et un texte **orange** (abricot du kit) qui disparaissent dès qu'on touche à la date. Le guide du kit ne prévoit que le rouge : exception voulue par le propriétaire. « Envoyer » marche sans attendre la fin de la lecture. Maquettes validées : `docs/maquettes/13` et `14`.
 
+- 02/01/2027, étape 4 : **plus de durée, de date de fin ni de tâche pour les garanties**. L'accueil lit le Nextcloud, un appui ouvre le PDF, et les papiers rangés avec « Autre… » ont leur bloc. Maquette validée : `docs/maquettes/15`.
+
 ### Prises par Claude pendant l'étape 1
 
 - Nom déjà pris : le nouveau fichier reçoit « (2) », même si c'est exactement le même PDF (choix du propriétaire, 01/01/2027). Seule exception : si la réponse du serveur s'est perdue pendant l'envoi, le fichier identique déjà là est ce papier, et il n'est pas rangé deux fois.
@@ -35,7 +36,6 @@
 - `targetSdk` 36, comme Magnum P.A. : dès 37, Android demande une autorisation de plus pour joindre un serveur à la maison.
 - Pas de sauvegarde Android (`allowBackup=false`) : les papiers et la connexion ne quittent pas le téléphone par ce chemin.
 - OkHttp pour ranger les fichiers, WorkManager pour l'envoi dès que le réseau revient (Apache 2.0 tous les deux).
-- Les garanties se rangent sans durée jusqu'à l'étape 4.
 - Le nom et le dossier de départ de « Factures » et « Garanties » suivent la langue de l'app, tant que le dossier n'a été ni choisi ni utilisé.
 - La langue des noms de mois est gardée avec le choix : « 2027-02 février » ne devient pas « February » si la langue de l'app change. Un papier déjà en attente garde le dossier qu'il avait.
 
@@ -57,6 +57,15 @@
 - Le texte s'ajoute au PDF après coup : la photo est d'abord mise à l'abri (règle 3). L'envoi attend la fin de la lecture, une minute au plus par essai. Une lecture qui ferme l'app est retentée une fois, puis abandonnée.
 - « Reprendre la photo » relit le papier, et garde ce qui a été tapé à la main.
 
+### Prises par Claude pendant l'étape 4
+
+- L'accueil se relit quand on y arrive, quand on revient dans l'app et quand un papier est arrivé ; jamais en fond. Pour les garanties, les dossiers du mois sont ouverts du plus récent au plus ancien, et seulement ce qu'il faut pour en montrer 3.
+- Un dossier du mois est reconnu sous ses quatre formes, en français et en anglais : changer la forme dans les réglages ne fait pas disparaître les factures du mois.
+- Un PDF mis là par un autre chemin apparaît aussi ; sans date dans son nom, il passe après les autres.
+- La dernière liste vue (des noms de fichiers, aucun PDF) est gardée sur le téléphone, et effacée à la déconnexion.
+- Scanface ne se propose pas pour ouvrir ses propres PDF : elle les réimporterait.
+- « Ils partiront tout seuls… » n'est plus sous les papiers en attente : la maquette validée ne l'a pas, et chaque ligne dit déjà ce qu'elle attend.
+
 ## À signaler au kit
 
 Aucun ticket n'est encore ouvert dans son dépôt.
@@ -64,6 +73,7 @@ Aucun ticket n'est encore ouvert dans son dépôt.
 - `PanneauChoix` ne permet pas une explication sous chaque choix : l'app a son propre `ChoixForme`.
 - `ChampDeSaisie` ne permet pas d'afficher une date avec ses barres pendant la saisie : l'app a son propre `ChampDate`.
 - Aucun champ du kit n'a d'état « à vérifier » : l'orange de la date est dans `ChampDate`.
+- `Dates` n'a pas « 12 janvier » (jour et mois entier, sans le nom du jour) : l'accueil l'écrit lui-même.
 - Le client HTTP de `kit-nextcloud` ne sait ni lister, ni créer un dossier, ni envoyer un fichier ; Magnum P.A. et Scanface ont chacune leur version.
 
 ## Questions en attente
