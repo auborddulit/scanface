@@ -565,6 +565,14 @@ class AppliTest {
         regle.onNodeWithText("Facture EDF").assertIsDisplayed()
     }
 
+    @Test fun `des garanties illisibles ne cachent pas les factures`() {
+        faux.deposer("Factures/2027-01/Facture EDF 2027-01-12.pdf")
+        Reglages(app).changerDossier(Bouton.GARANTIES, "Prive/../Garanties")
+        ouvrir()
+        regle.onNodeWithText("Facture EDF").assertIsDisplayed()
+        regle.onNodeWithText(texte(R.string.liste_incomplete), substring = true).assertIsDisplayed()
+    }
+
     private fun installer(paquet: String) {
         val lecteur = ComponentName(paquet, "$paquet.Lecteur")
         shadowOf(app.packageManager).addActivityIfNotPresent(lecteur)

@@ -98,7 +98,7 @@ fun EcranAccueil(atelier: Atelier, onReglages: () -> Unit, onReconnecter: () -> 
                         onClick = { portee.launch { onOuvrir(papier) } }, chevron = false,
                     )
                 }
-                if (vue.vuLe != null) {
+                if (vue.mois != null) {
                     Bloc(titreDesFactures(aujourdhui), factures, vide = stringResource(R.string.factures_aucune)) { ligne(it, it.date?.ecrite(annee = false)) }
                 }
                 if (vue.garanties.isNotEmpty()) Bloc(stringResource(R.string.garanties_dernieres), vue.garanties) { ligne(it, it.date?.ecrite(annee = true)) }
