@@ -30,6 +30,7 @@ import io.github.auborddulit.scanface.papiers.Papier
 import io.github.auborddulit.scanface.papiers.Range
 import io.github.auborddulit.scanface.papiers.Ranges
 import io.github.auborddulit.scanface.papiers.Refus
+import io.github.auborddulit.scanface.papiers.TitresDonnes
 import io.github.auborddulit.scanface.photo.AppareilCameraX
 import io.github.auborddulit.scanface.photo.AppareilPhoto
 import io.github.auborddulit.scanface.photo.Numeriseur
@@ -70,9 +71,11 @@ class Atelier(
     val reglages = Reglages(contexte)
     val depot = Depot(File(contexte.filesDir, "papiers"))
     val pilote = PiloteConnexion(coffre, http, portee, unSeulCompte = true, io = io)
-    private val lectures = Lectures(depot, lecteur, texte, aujourdhui, io)
+    private val titres = TitresDonnes(File(contexte.filesDir, "titres.json"))
+    private val lectures = Lectures(depot, lecteur, texte, aujourdhui, io) { titres.tous }
     val ranges = Ranges(File(contexte.filesDir, "accueil.json"), fichiers, { pilote.compte }, aujourdhui, io)
     val expediteur = Expediteur(depot, fichiers, { pilote.compte }, io, lectures::lire) { arrivee ->
+        if (pilote.compte != null) titres.retenir(arrivee.papier)
         ranges.noter(Range(arrivee.papier.dossierFinal, arrivee.nom), ailleurs = arrivee.papier.bouton !in setOf(Bouton.FACTURES, Bouton.GARANTIES))
     }
 
@@ -105,6 +108,7 @@ class Atelier(
                 val compte = it.firstOrNull()
                 if (compte == null || avant?.memeCompte(compte) == false) {
                     ranges.oublier()
+                    titres.oublier()
                     withContext(io) { effacerLesOuverts() }
                 }
                 avant = compte ?: avant
@@ -160,8 +164,7 @@ class Atelier(
             // La lecture a pu finir entre-temps : elle reste, sauf là où l'utilisateur a tapé.
             papier.copy(
                 titre = if (papier.titreTape) papier.titre else garde.titre, date = if (papier.dateTapee) papier.date else garde.date,
-                lecture = garde.lecture, essaisDeLecture = garde.essaisDeLecture,
-            )
+            ).avecLectureDe(garde)
         }
     }
 
@@ -180,7 +183,7 @@ class Atelier(
         // Corrigé sous un autre nom : ce qui a pu arriver sous l'ancien ne compte plus.
         val garde = depot.papier(papier.id)
         val memeNom = garde?.let { it.dossierFinal == papier.dossierFinal && it.nomDuFichier == papier.nomDuFichier } == true
-        val pret = papier.copy(etat = Etat.EN_ATTENTE, envoiIncertain = papier.envoiIncertain && memeNom, lecture = garde?.lecture ?: papier.lecture)
+        val pret = papier.copy(etat = Etat.EN_ATTENTE, envoiIncertain = papier.envoiIncertain && memeNom).avecLectureDe(garde ?: papier)
         try {
             withContext(io) { depot.enregistrer(pret) }
         } catch (_: IOException) {
@@ -199,6 +202,15 @@ class Atelier(
 
     /** La première page d'un papier, en image. */
     suspend fun vignette(id: String, largeur: Int): Bitmap? = withContext(io) { lecteur.vignette(depot.pdf(id), largeur) }
+
+    /** La même, assez fine pour juger si le papier se lit bien. Null si elle ne se dessine pas. */
+    suspend fun enGrand(id: String): Bitmap? = withContext(io) {
+        try {
+            lecteur.image(depot.pdf(id), Lectures.POINTS)
+        } catch (_: OutOfMemoryError) {
+            null
+        }
+    }
 
     /**
      * Copie le PDF choisi ou partagé, puis l'ouvre sur « Vérifier ». L'original n'est ni modifié ni effacé.

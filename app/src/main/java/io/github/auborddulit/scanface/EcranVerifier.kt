@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +19,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -43,6 +46,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -89,6 +93,7 @@ fun EcranVerifier(
     var dossier by rememberSaveable { mutableStateOf(papier.dossier.ifEmpty { atelier.reglages.dernierChoix().dossier }) }
     var mois by rememberSaveable { mutableStateOf((if (papier.dossier.isEmpty()) atelier.reglages.dernierChoix().mois else papier.mois).enCle()) }
     var choixDossier by rememberSaveable { mutableStateOf(false) }
+    var enGrand by rememberSaveable { mutableStateOf(false) }
 
     // Sans date, c'est celle du jour (cahier des charges).
     val date = if (chiffres.isEmpty()) atelier.aujourdhui() else DateTapee.lire(chiffres, atelier.aujourdhui())
@@ -104,12 +109,14 @@ fun EcranVerifier(
         if (!dateTapee) chiffres = DateTapee.ecrire(papier.date)
     }
 
+    val reprendre = { onAutre(resultat) }.takeUnless { correction }
+
     BackHandler(onBack = onRetour)
     Column(Modifier.fillMaxSize()) {
         EnTeteSecondaire(stringResource(R.string.verifier), onRetour)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             val bords = Modifier.padding(horizontal = 16.dp)
-            CartePapier(atelier, papier, bords, onAutre = { onAutre(resultat) }.takeUnless { correction })
+            CartePapier(atelier, papier, bords, onAgrandir = { clavier.clearFocus(); enGrand = true }, onAutre = reprendre)
             TitreSection(stringResource(R.string.ranger_dans), bords)
             RangeeFiltres(
                 atelier.reglages.boutons.map { Filtre(it.id, it.nom) } + Filtre(Bouton.AUTRE, stringResource(R.string.autre)),
@@ -125,7 +132,13 @@ fun EcranVerifier(
                 titre, { titre = it; titreTape = true }, bords, titre = stringResource(R.string.titre), exemple = stringResource(R.string.titre_exemple),
                 clavier = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
             )
-            Spacer(Modifier.height(20.dp))
+            if (papier.titresPossibles.isNotEmpty()) {
+                Aide(stringResource(R.string.titres_possibles), bords.padding(start = 10.dp, top = 8.dp))
+                RangeeFiltres(papier.titresPossibles.map { Filtre(it, it) }, choisi = titre.trim(), onChoix = { clavier.clearFocus(); titre = it; titreTape = true })
+                Spacer(Modifier.height(12.dp))
+            } else {
+                Spacer(Modifier.height(20.dp))
+            }
             ChampDate(
                 chiffres, { if (it != chiffres) { chiffres = it; dateTapee = true } }, stringResource(R.string.date),
                 exemple = if (enLecture && !dateTapee) dateAffichee(atelier.aujourdhui()) else stringResource(R.string.date_exemple),
@@ -158,6 +171,9 @@ fun EcranVerifier(
         }
     }
 
+    if (enGrand) {
+        EcranApercu(atelier, papier, onAutre = reprendre?.let { { enGrand = false; it() } }, onFermer = { enGrand = false })
+    }
     if (choixDossier) {
         ChoixDossier(atelier, onChoix = { bouton = Bouton.AUTRE; dossier = it; mois = atelier.reglages.autreMois.enCle() }, onFermer = { choixDossier = false })
     }
@@ -168,7 +184,7 @@ private fun dateAffichee(date: LocalDate): String = Barres.filter(AnnotatedStrin
 
 /** La première page ; pour un PDF importé, son nom et son nombre de pages ; pour une photo, si la page n'a pas été trouvée. */
 @Composable
-private fun CartePapier(atelier: Atelier, papier: Papier, modifier: Modifier, onAutre: (() -> Unit)?) {
+private fun CartePapier(atelier: Atelier, papier: Papier, modifier: Modifier, onAgrandir: () -> Unit, onAutre: (() -> Unit)?) {
     val c = Kit.couleurs
     val largeur = with(LocalDensity.current) { 64.dp.roundToPx() }
     val image by produceState<Bitmap?>(null, papier.id) { value = atelier.vignette(papier.id, largeur) }
@@ -176,8 +192,13 @@ private fun CartePapier(atelier: Atelier, papier: Papier, modifier: Modifier, on
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             val forme = RoundedCornerShape(4.dp)
             // Le papier reste blanc en thème sombre, comme le vrai.
-            Box(Modifier.size(64.dp, 86.dp).clip(forme).background(Color.White).border(1.dp, c.separateur, forme)) {
-                image?.let { Image(it.asImageBitmap(), contentDescription = null, Modifier.fillMaxSize(), Alignment.TopCenter, ContentScale.Crop) }
+            Box(Modifier.size(70.dp, 90.dp).clickable(onClickLabel = stringResource(R.string.apercu_agrandir), role = Role.Button, onClick = onAgrandir)) {
+                Box(Modifier.size(64.dp, 86.dp).clip(forme).background(Color.White).border(1.dp, c.separateur, forme)) {
+                    image?.let { Image(it.asImageBitmap(), contentDescription = null, Modifier.fillMaxSize(), Alignment.TopCenter, ContentScale.Crop) }
+                }
+                Box(Modifier.align(Alignment.BottomEnd).size(30.dp).background(c.accent, CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(Icones.Loupe, contentDescription = stringResource(R.string.apercu_voir), Modifier.size(18.dp), tint = c.surAccent)
+                }
             }
             Column(Modifier.weight(1f)) {
                 if (papier.nomDOrigine.isNotEmpty()) {

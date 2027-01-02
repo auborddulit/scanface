@@ -3,6 +3,7 @@ package io.github.auborddulit.scanface.papiers
 import io.github.auborddulit.scanface.page.LectureDuPapier
 import io.github.auborddulit.scanface.page.PageLue
 import io.github.auborddulit.scanface.page.PdfUnePage
+import io.github.auborddulit.scanface.page.TitreConnu
 import io.github.auborddulit.scanface.photo.LecteurDeTexte
 import java.io.IOException
 import java.time.LocalDate
@@ -22,6 +23,7 @@ class Lectures(
     private val texte: LecteurDeTexte,
     private val aujourdhui: () -> LocalDate,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val connus: () -> List<TitreConnu> = { emptyList() },
 ) {
     private val verrou = Mutex()
 
@@ -64,9 +66,12 @@ class Lectures(
     }
 
     private fun finir(id: String, lue: PageLue?) {
-        val propose = lue?.let { LectureDuPapier.lire(it.mots, aujourdhui()) }
+        val propose = lue?.let { LectureDuPapier.lire(it.mots, aujourdhui(), connus()) }
         depot.modifier(id) {
-            val lu = it.copy(lecture = if (propose?.date != null) Lecture.DATE_TROUVEE else Lecture.DATE_ABSENTE)
+            val lu = it.copy(
+                lecture = if (propose?.date != null) Lecture.DATE_TROUVEE else Lecture.DATE_ABSENTE,
+                titresPossibles = propose?.autres.orEmpty(), emetteur = propose?.emetteur,
+            )
             // Déjà validé par l'utilisateur : il part sous le nom qui était affiché.
             if (it.etat == Etat.EN_ATTENTE) lu
             else lu.copy(
@@ -76,8 +81,8 @@ class Lectures(
         }
     }
 
-    private companion object {
-        const val ESSAIS = 2
+    companion object {
+        private const val ESSAIS = 2
 
         /** Comme la page tirée d'une photo : environ 200 points par pouce sur une page A4. */
         const val POINTS = 4_000_000

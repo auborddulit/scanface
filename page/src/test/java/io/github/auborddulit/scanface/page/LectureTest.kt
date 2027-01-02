@@ -15,7 +15,7 @@ class LectureTest {
 
     private fun attendre(nom: String, titre: String?, date: String?) {
         val lu = LectureDuPapier.lire(papier(nom), aujourdhui)
-        if (lu != Lecture(titre, date?.let(LocalDate::parse))) erreurs += "$nom : $lu"
+        if (lu.titre != titre || lu.date != date?.let(LocalDate::parse)) erreurs += "$nom : $lu"
     }
 
     @Test fun `douze papiers, chacun sa mise en page`() {
@@ -47,6 +47,57 @@ class LectureTest {
         attendre("photo-velo", "Maison du Vélo", "2026-06-03")
         attendre("photo-warranty", "Warranty card", "2026-07-02")
         assertEquals(emptyList<String>(), erreurs)
+    }
+
+    /** Le nom de l'entreprise est un dessin, illisible : il se retrouve ailleurs sur le papier. */
+    @Test fun `vingt papiers dont le nom est un logo`() {
+        attendre("logo-electricite", "Facture Voltexemple", "2027-01-04")
+        attendre("logo-bonjour", "Facture Luna Mobile", "2027-01-02")
+        attendre("logo-eau", "Facture Aqua Fictive", "2026-12-18")
+        attendre("logo-bricolage", "Facture Bricofaux", "2026-12-27")
+        attendre("logo-mutuelle", "Avis d'échéance", "2026-12-10")
+        attendre("logo-devis", "Devis Plomberie Témoin", "2026-11-20")
+        attendre("logo-marche", "Facture Marchefictif", "2026-12-29")
+        attendre("logo-fibre", "Facture Fibrexemple", "2027-01-05")
+        attendre("logo-garage", "Facture Garage Témoin", "2026-12-11")
+        attendre("logo-gaz", "Facture Gaz du Test", "2026-12-15")
+        attendre("logo-chaussures", "Facture Chaussures Fictives", "2026-12-22")
+        attendre("logo-optique", "Optique Témoin", "2026-12-08")
+        attendre("logo-gadgets", "Invoice Example Gadgets", "2026-12-19")
+        attendre("logo-fonds", "Appel de fonds - 1er trimestre 2027", "2026-12-28")
+        attendre("logo-internet", "Facture Téléfictif", "2027-01-06")
+        attendre("logo-mobilier", "Facture Mobilier Lambda", "2026-10-30")
+        attendre("logo-serrurerie", "Facture Serrurerie Bidon", "2026-09-14")
+        attendre("logo-train", "Facture Trainfictif", "2026-11-08")
+        attendre("logo-ecole", "Attestation de scolarité", "2026-09-03")
+        attendre("logo-electromenager", "Facture Electro Zéta", "2026-12-05")
+        assertEquals(emptyList<String>(), erreurs)
+    }
+
+    private fun lire(nom: String, vararg connus: TitreConnu) = LectureDuPapier.lire(papier(nom), aujourdhui, connus.toList())
+
+    @Test fun `les autres titres possibles sont proposes, celui choisi en premier`() {
+        assertEquals(listOf("Facture Gaz du Test", "Facture de gaz naturel", "L'énergie proche de vous", "Gaz du Test", "Facture"), lire("logo-gaz").autres)
+        assertEquals(emptyList<String>(), LectureDuPapier.lire(emptyList(), aujourdhui).autres)
+    }
+
+    @Test fun `un titre deja donne revient pour la meme entreprise`() {
+        // Le titre ne se lit pas sur le papier : il faut l'avoir donné deux fois pour qu'il s'impose.
+        assertEquals("Chauffage maison", lire("logo-gaz", TitreConnu("Chauffage maison", "gazdutest", 2)).titre)
+        val une = lire("logo-gaz", TitreConnu("Chauffage maison", "gazdutest", 1))
+        assertEquals("Facture Gaz du Test" to true, une.titre to ("Chauffage maison" in une.autres))
+        assertEquals("Gaz du Test maison", lire("logo-gaz", TitreConnu("Gaz du Test maison", "gazdutest", 2)).titre)
+    }
+
+    @Test fun `un titre deja donne se reconnait a ses mots, meme sans entreprise`() {
+        assertEquals("Fictif Immobilier", lire("logo-fonds", TitreConnu("Fictif Immobilier", null)).titre)
+    }
+
+    @Test fun `le titre d'une autre entreprise, ou trop banal, ne sert pas`() {
+        for (connu in listOf(TitreConnu("Abonnement", "voltexemple", 5), TitreConnu("Facture", null, 5), TitreConnu("Gaz du Test novembre", "gazdutest", 5), TitreConnu("Dentiste", null, 9))) {
+            val lu = lire("logo-gaz", connu)
+            assertEquals(connu.titre, lire("logo-gaz").let { it.titre to it.autres }, lu.titre to lu.autres)
+        }
     }
 
     /** Une page écrite à la main : chaque ligne fait 20 points de haut, et chaque lettre 10 de large. */

@@ -28,6 +28,8 @@ object Icones {
     val Scanner: ImageVector by lazy {
         trait("Scanner", "M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16M3 12h18")
     }
+    val Fermer: ImageVector by lazy { trait("Fermer", "M6 6l12 12M18 6L6 18") }
+    val Loupe: ImageVector by lazy { trait("Loupe", "M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0Z", "M15 15l5 5M10.5 8v5M8 10.5h5") }
     val Envoyer: ImageVector by lazy { trait("Envoyer", "M12 19V5M6 11l6-6 6 6") }
 
     private fun trait(nom: String, vararg chemins: String) = ImageVector.Builder(nom, 24.dp, 24.dp, 24f, 24f).apply {

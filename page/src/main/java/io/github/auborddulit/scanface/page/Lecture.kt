@@ -19,17 +19,23 @@ class Mot(val texte: String, val boite: Boite, val ligne: Boite, val confiance: 
 /** Les mots d'une page, et les mesures de l'image où ils ont été lus. */
 class PageLue(val mots: List<Mot>, val largeur: Int, val hauteur: Int)
 
-/** Ce que l'app propose après avoir lu un papier. Null : rien d'assez sûr. */
-data class Lecture(val titre: String?, val date: LocalDate?)
+/**
+ * Ce que l'app propose après avoir lu un papier. Null : rien d'assez sûr. [autres] : des titres possibles, celui
+ * qui est choisi en premier. [emetteur] : l'entreprise reconnue, en lettres seulement, pour la retrouver une autre fois.
+ */
+data class Lecture(val titre: String?, val date: LocalDate?, val autres: List<String> = emptyList(), val emetteur: String? = null)
 
 /**
  * Devine le titre et la date d'un papier à partir de ses mots. Seulement des règles simples, en français et
  * en anglais : mieux vaut ne rien proposer que proposer faux, et l'utilisateur corrige toujours.
  */
 object LectureDuPapier {
-    fun lire(mots: List<Mot>, aujourdhui: LocalDate): Lecture {
+    /** [connus] : les titres déjà donnés par l'utilisateur, le plus récent d'abord. */
+    fun lire(mots: List<Mot>, aujourdhui: LocalDate, connus: List<TitreConnu> = emptyList()): Lecture {
         val morceaux = morceaux(mots.filter { it.texte.isNotBlank() && it.boite.hauteur > 0 && it.boite.largeur > 0 })
-        return Lecture(Titre.trouver(morceaux), Dates.trouver(morceaux, aujourdhui))
+        val titres = Titres(morceaux, connus)
+        val choix = titres.choisir()
+        return Lecture(choix.titre, Dates.trouver(morceaux, aujourdhui), choix.autres, titres.emetteur?.cle)
     }
 
     /**
@@ -72,7 +78,7 @@ object LectureDuPapier {
         }
     }
 
-    private fun morceaux(mots: List<Mot>): List<Morceau> = mots.groupBy { it.ligne }.values.flatMap { ligne ->
+    internal fun morceaux(mots: List<Mot>): List<Morceau> = mots.groupBy { it.ligne }.values.flatMap { ligne ->
         val suites = mutableListOf<MutableList<Mot>>()
         for (mot in ligne.sortedBy { it.boite.gauche }) {
             val avant = suites.lastOrNull()?.last()
@@ -97,63 +103,6 @@ object LectureDuPapier {
 
     /** Un vide plus large que cette part de la hauteur des lettres sépare deux colonnes. */
     private const val VIDE = 1.6
-
-    /** Le texte le plus gros en haut de la page (cahier des charges). */
-    private object Titre {
-        private const val HAUT_DE_PAGE = 0.45
-        private const val TOUT_EN_HAUT = 0.2 // pour qui envoie le papier : plus bas, c'est déjà le tableau
-        private const val PLUS_GROS_QUE_LE_TEXTE = 1.25
-        private const val EMETTEUR = 1.12
-        private const val LONGUEUR = 60
-        private const val MOTS = 9
-
-        /** Ce que le papier est, sans dire de qui il vient : le nom écrit le plus gros ensuite complète le titre. */
-        private val GENERIQUES = Regex("(votre |duplicata de )?(facture|invoice|ticket( de caisse)?|recu|receipt|avoir|devis|quote|bon de (commande|livraison)|commande|order|note)")
-        private val NUMERO = Regex("""\s*\b(n\s?[°ºo]|no\.|num\w*|number|nr|ref\w*|#).*$|\s*#.*$""")
-        private val PAS_UN_TITRE = Regex("""^(sous-)?total\b|€|\bpage \d|@|www\.|https?:|\biban\b|\bsiret\b""")
-
-        fun trouver(morceaux: List<Morceau>): String? {
-            if (morceaux.isEmpty()) return null
-            val haut = morceaux.minOf { it.boite.haut }
-            val longueur = morceaux.maxOf { it.boite.bas } - haut
-            // La taille du texte courant, comptée en lettres : un gros titre n'y change rien.
-            val courant = morceaux.flatMap { m -> List(m.texte.length) { m.taille } }.sorted().let { it[it.size / 2] }
-            val gros = morceaux.filter { it.boite.haut <= haut + longueur * HAUT_DE_PAGE && it.peutEtreUnTitre() && it.taille >= courant * EMETTEUR }
-            val premier = gros.leplusGros()?.takeIf { it.taille >= courant * PLUS_GROS_QUE_LE_TEXTE } ?: return null
-
-            val titre = net(premier, suite = gros)
-            if (!GENERIQUES.matches(sansAccents(titre))) return titre.takeIf { it.isNotEmpty() }
-            val genre = titre.lowercase().replaceFirstChar { it.uppercase() }
-            val emetteur = gros.filter { it !== premier && it.boite.haut <= haut + longueur * TOUT_EN_HAUT && !GENERIQUES.containsMatchIn(it.net) }.leplusGros() ?: return genre
-            return couper("$genre ${net(emetteur, suite = gros)}")
-        }
-
-        /** À taille presque égale, celui du haut. */
-        private fun List<Morceau>.leplusGros(): Morceau? = maxOfOrNull { it.taille }?.let { max -> first { it.taille >= max * 0.93 } }
-
-        private fun Morceau.peutEtreUnTitre(): Boolean {
-            val lettres = texte.count { it.isLetter() }
-            return lettres >= 2 && lettres >= texte.count { !it.isWhitespace() } * 0.6 && mots.size <= MOTS && confiance >= 60 && !PAS_UN_TITRE.containsMatchIn(net)
-        }
-
-        /** Le texte de [morceau], et celui de la ligne du dessous si le titre continue. */
-        private fun net(morceau: Morceau, suite: List<Morceau>): String {
-            val dessous = suite.firstOrNull {
-                it.boite.haut >= morceau.boite.haut + morceau.taille * 0.6 && it.boite.haut - morceau.boite.bas < morceau.taille &&
-                    it.taille in morceau.taille * 0.92..morceau.taille * 1.08 &&
-                    it.boite.gauche < morceau.boite.droite && it.boite.droite > morceau.boite.gauche
-            }
-            return couper(sansNumero(morceau) + if (dessous != null) " " + sansNumero(dessous) else "")
-        }
-
-        private fun sansNumero(morceau: Morceau): String =
-            morceau.texte.substring(0, NUMERO.find(morceau.net)?.range?.first?.takeIf { it > 0 } ?: morceau.texte.length)
-
-        private fun couper(titre: String): String {
-            val propre = titre.replace(Regex("""\s+"""), " ").trim { !it.isLetterOrDigit() && it !in ")»!?" }
-            return if (propre.length <= LONGUEUR) propre else propre.take(LONGUEUR + 1).substringBeforeLast(' ').take(LONGUEUR).trim()
-        }
-    }
 
     /** La date de la facture ou de l'achat, jamais celle d'une échéance ou d'une naissance. */
     private object Dates {

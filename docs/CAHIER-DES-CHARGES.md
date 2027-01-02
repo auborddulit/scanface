@@ -14,7 +14,7 @@ Ranger un papier administratif dans son Nextcloud avec le moins d'appuis possibl
 Maquettes validées le 01/01/2027, dans [`maquettes/`](maquettes). La couleur d'accent y est un exemple, et l'icône de l'accueil y est une ébauche : la vraie est dans `branding/`.
 
 1. **Photo** (`1-photo.png`) : c'est l'écran d'ouverture. Le contour de la page est cherché en direct. Un appui prend la photo, puis la page est recadrée et redressée toute seule. Une maison mène à l'accueil, un éclair allume la lumière, une feuille importe un PDF. Si aucune page n'est trouvée, la photo est gardée entière et l'app le dit (`9-photo-avec-et-sans-page.png`, `10-photo-bloquee-et-page-non-trouvee.png`).
-2. **Vérifier** (`2-verifier-facture.png`, le même pour une garantie) : où ranger, le titre et la date, puis « Envoyer ». L'adresse exacte du futur fichier est toujours affichée. « Reprendre la photo » recommence ; pour un PDF importé, c'est « Choisir un autre PDF ». Après « Envoyer », retour à l'accueil ; un réglage permet de revenir plutôt à la photo, pour enchaîner les papiers.
+2. **Vérifier** (`2-verifier-facture.png`, le même pour une garantie) : où ranger, le titre et la date, puis « Envoyer ». L'adresse exacte du futur fichier est toujours affichée. Toucher l'aperçu montre la page en grand, avec un zoom, pour juger sa qualité (`16-titres-possibles-et-apercu.png`). « Reprendre la photo » recommence ; pour un PDF importé, c'est « Choisir un autre PDF ». Après « Envoyer », retour à l'accueil ; un réglage permet de revenir plutôt à la photo, pour enchaîner les papiers.
 3. **Accueil** (`15-accueil-complet.png`, sans la note « La suite en faisant défiler… ») : les papiers en attente, toutes les factures du mois, les 3 dernières garanties, puis les 3 derniers autres papiers (envoyés avec « Autre… » ou un bouton ajouté). Toucher un papier rangé ouvre son PDF.
 
 `2-verifier-garantie.png` et `3-accueil.png` ne valent plus : voir « Les garanties ».
@@ -45,7 +45,9 @@ Décidé le 01/01/2027 : **en couleurs si le papier en a, sinon en gris**, sans 
 
 Sur le téléphone, jamais ailleurs.
 
-- **Titre** : le texte le plus gros en haut de la page. Ce sera moins fiable sur un ticket de caisse.
+- **Titre** : l'intitulé ou le nom écrit le plus gros en haut de la page. Quand ce n'est qu'une formule (« Bonjour », « Votre facture »), c'est « Facture » et le nom de l'entreprise, retrouvé dans l'adresse de son site, de son mail, ou près de « SA », « SARL »… Ce sera moins fiable sur un ticket de caisse.
+- **Titres possibles** : sous le champ, jusqu'à cinq autres titres à toucher, s'il y en a.
+- **Titres retenus** : l'app garde les titres des papiers rangés (200 au plus), sur le téléphone seulement, et les repropose pour la même entreprise. Ils s'effacent à la déconnexion.
 - **Date** : celle de la facture ou de l'achat. Si elle n'est pas trouvée, c'est celle du jour, signalée en orange jusqu'à ce qu'on y touche (maquettes `13` et `14`).
 - Tout se corrige avant l'envoi. Le PDF contient le texte reconnu, pour pouvoir chercher dedans.
 

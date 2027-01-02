@@ -212,7 +212,7 @@ private fun Empechement(titre: Int, texte: Int, bouton: Int, onBouton: () -> Uni
 }
 
 @Composable
-private fun BoutonPhoto(icone: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, allume: Boolean = false) {
+internal fun BoutonPhoto(icone: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, allume: Boolean = false) {
     val c = Kit.couleurs
     Box(
         modifier.size(56.dp).clip(CircleShape).background(if (allume) c.accent else c.carte).clickable(role = Role.Button, onClick = onClick),

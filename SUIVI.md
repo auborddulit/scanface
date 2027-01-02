@@ -13,7 +13,8 @@
 - [x] **Étape 1** : connexion Nextcloud, import et partage d'un PDF, envoi au bon endroit. Publiée (0.1.12). Son essai avec le vrai Nextcloud du propriétaire n'a pas été raconté en détail.
 - [ ] **Étape 2** : photo et recadrage. Codée le 01/01/2027, avec l'accord du propriétaire ; reste son essai sur le téléphone : l'appareil photo et le modèle n'ont jamais tourné sur un vrai téléphone.
 - [ ] **Étape 3** : lecture du titre et de la date, texte dans le PDF. Publiée (0.1.20) le 01/01/2027, avec l'accord du propriétaire (il essaiera l'étape 2 plus tard) ; reste son essai sur le téléphone : Tesseract n'a jamais tourné sur un vrai téléphone.
-- [ ] **Étape 4** : accueil complet, ouverture d'un papier rangé. Codée le 02/01/2027, avec l'accord du propriétaire ; reste son essai sur le téléphone, avec son vrai Nextcloud et son lecteur de PDF. C'est la dernière étape prévue.
+- [ ] **Étape 4** : accueil complet, ouverture d'un papier rangé. Publiée (0.1.23) le 02/01/2027, avec l'accord du propriétaire ; reste son essai sur le téléphone, avec son vrai Nextcloud et son lecteur de PDF. C'est la dernière étape prévue.
+- [ ] **Premier retour du propriétaire** (02/01/2027) : titre souvent faux sur les factures à logo, et envie de voir la page en grand. Codé le 02/01/2027 ; reste son essai sur ses vrais papiers.
 
 ## Décisions
 
@@ -26,6 +27,8 @@
 - 01/01/2027, étape 3 : lecture en français et en anglais seulement, langues livrées dans l'app. Une date non trouvée est celle du jour, avec un contour et un texte **orange** (abricot du kit) qui disparaissent dès qu'on touche à la date. Le guide du kit ne prévoit que le rouge : exception voulue par le propriétaire. « Envoyer » marche sans attendre la fin de la lecture. Maquettes validées : `docs/maquettes/13` et `14`.
 
 - 02/01/2027, étape 4 : **plus de durée, de date de fin ni de tâche pour les garanties**. L'accueil lit le Nextcloud, un appui ouvre le PDF, et les papiers rangés avec « Autre… » ont leur bloc. Maquette validée : `docs/maquettes/15`.
+
+- 02/01/2027, après son premier essai : titres possibles à toucher sous le champ, titres déjà donnés retenus sur le téléphone, aperçu en grand avec zoom. Maquette validée : `docs/maquettes/16`.
 
 ### Prises par Claude pendant l'étape 1
 
@@ -65,6 +68,14 @@
 - La dernière liste vue (des noms de fichiers, aucun PDF) est gardée sur le téléphone, et effacée à la déconnexion.
 - Scanface ne se propose pas pour ouvrir ses propres PDF : elle les réimporterait.
 - « Ils partiront tout seuls… » n'est plus sous les papiers en attente : la maquette validée ne l'a pas, et chaque ligne dit déjà ce qu'elle attend.
+
+### Prises par Claude après le premier retour
+
+- Le nom de l'entreprise (`page/.../Titre.kt`) vient de son site ou de son mail, ou de « SA », « SARL »… ; le site ne l'emporte que si le papier écrit aussi ce nom ailleurs. L'adresse du destinataire n'est jamais un titre. Essayé sur 42 papiers inventés, dont 20 à logo.
+- Un titre retenu s'impose seulement pour la même entreprise, s'il est écrit sur le papier ou a été donné deux fois ; sinon, il est juste proposé. Un titre avec un mois ou une année n'est pas repris. Il est retenu quand le papier est arrivé, pas avant.
+- « Lu aussi sur le papier » (maquette) est devenu « Titres possibles » : certains viennent de la mémoire, pas du papier. La pastille choisie est celle du kit, en bleu plein.
+- L'aperçu en grand est posé par-dessus « Vérifier » : rien de ce qui est tapé ne bouge.
+- Remarqué, pas changé : un papier qui a de la couleur garde aussi ses ombres ; seul un papier gris est vraiment blanchi (c'est le fonctionnement de FairScan).
 
 ## À signaler au kit
 
